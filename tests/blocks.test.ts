@@ -107,6 +107,11 @@ describe("control", () => {
     expect(rt.globals.get("r")).toBe(1);
   });
 
+  test("a huge loop with an empty body is stopped too", () => {
+    const { errors } = go(init(b("controls_forRange", { f: { VAR: "i" }, v: { START: num(1), END: num(1e8), STEP: num(1) } })));
+    expect(errors()).toHaveLength(1);
+  });
+
   test("procedure with an argument returns a value", () => {
     const { rt } = go(global("r", num(0)),
       b("procedures_defreturn", { m: '<mutation><arg name="n"></arg></mutation>', f: { NAME: "twice", VAR0: "n" }, v: { RETURN: b("math_multiply", { m: '<mutation items="2"></mutation>', v: { NUM0: get("n"), NUM1: num(2) } }) } }),

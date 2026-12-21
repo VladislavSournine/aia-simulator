@@ -151,8 +151,7 @@ export class Runtime implements Host {
       action();
     } catch (e) {
       if (e instanceof RangeError) this.emit({ kind: "error", where, message: "Процедура або подія викликає сама себе без кінця." });
-      else if (e instanceof BlockError) this.emit({ kind: "error", where, message: e.message });
-      else throw e;
+      else this.emit({ kind: "error", where, message: e instanceof Error ? e.message : String(e) });
     } finally {
       this.depth--;
       this.version++;

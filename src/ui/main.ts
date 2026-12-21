@@ -66,7 +66,6 @@ async function open(name: string, bytes: Uint8Array) {
   project = next;
   $("project-name").textContent = next.name;
   document.body.classList.add("loaded");
-  message("");
   restart();
 }
 
@@ -79,6 +78,7 @@ function preload(url: string) {
 function restart() {
   if (!project) return;
   const screen = project.screens[0]!;
+  message("");
   for (const audio of playing.values()) audio.pause();
   playing = new Map();
   logEl.replaceChildren();
@@ -229,17 +229,21 @@ function setPaused(value: boolean) {
 }
 
 function frame(now: number) {
+  requestAnimationFrame(frame);
   const elapsed = Math.min(MAX_FRAME_MS, now - lastFrame);
   lastFrame = now;
-  if (rt && view) {
+  if (!rt || !view) return;
+  try {
     if (!paused) rt.advance(elapsed);
     if (rt.version !== drawnVersion) {
       drawnVersion = rt.version;
       view.sync();
       renderState();
     }
+  } catch (e) {
+    setPaused(true);
+    message(`Програму зупинено через помилку: ${e instanceof Error ? e.message : String(e)}`);
   }
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 

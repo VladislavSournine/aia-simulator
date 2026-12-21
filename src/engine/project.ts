@@ -20,11 +20,24 @@ export interface Project {
 
 export class ProjectError extends Error {}
 
+const MAX_FILES = 5000;
+const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
+
 export function loadProject(bytes: Uint8Array): Project {
   let files: Record<string, Uint8Array>;
   try {
-    files = unzipSync(bytes);
-  } catch {
+    let count = 0;
+    let total = 0;
+    files = unzipSync(bytes, {
+      filter: ({ name, originalSize }) => {
+        if (!/^(src|assets|youngandroidproject)\//.test(name)) return false;
+        total += originalSize;
+        if (++count > MAX_FILES || total > MAX_UNPACKED_BYTES) throw new ProjectError("Проєкт завеликий, щоб його відкрити.");
+        return true;
+      },
+    });
+  } catch (e) {
+    if (e instanceof ProjectError) throw e;
     throw new ProjectError("Це не файл .aia: архів не відкривається.");
   }
   const screens: Screen[] = [];

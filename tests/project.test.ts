@@ -27,3 +27,8 @@ test("puts Screen1 first when there are several screens", () => {
   const p = loadProject(zipSync({ "src/a/About.scm": scm("About"), "src/a/Screen1.scm": scm("Screen1") }));
   expect(p.screens.map((s) => s.name)).toEqual(["Screen1", "About"]);
 });
+
+test("rejects an archive that unpacks to an enormous size", () => {
+  const bomb = zipSync({ "assets/big.bin": new Uint8Array(210 * 1024 * 1024) }, { level: 1 });
+  expect(() => loadProject(bomb)).toThrow(/завеликий/);
+});

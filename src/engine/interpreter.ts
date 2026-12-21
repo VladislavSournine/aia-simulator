@@ -51,8 +51,13 @@ export class Interpreter {
     for (const block of blocks ?? []) this.exec(block, scope);
   }
 
-  exec(block: Block, scope: Scope): Value {
+  /** Counts blocks and loop turns, so even an empty endless loop is stopped. */
+  private tick() {
     if (++this.steps > MAX_STEPS) throw new BlockError("Схоже на нескінченний цикл, обробник зупинено.");
+  }
+
+  exec(block: Block, scope: Scope): Value {
+    this.tick();
     const handler = Object.hasOwn(HANDLERS, block.type) ? HANDLERS[block.type] : undefined;
     if (!handler) throw new BlockError(`Блок «${block.type}» поки не підтримується.`);
     return handler(block, scope, this);
@@ -76,6 +81,7 @@ export class Interpreter {
   }
 
   loop(body: () => void): boolean {
+    this.tick();
     try {
       body();
       return true;
