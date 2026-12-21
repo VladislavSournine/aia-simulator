@@ -32,3 +32,11 @@ test("rejects an archive that unpacks to an enormous size", () => {
   const bomb = zipSync({ "assets/big.bin": new Uint8Array(210 * 1024 * 1024) }, { level: 1 });
   expect(() => loadProject(bomb)).toThrow(/завеликий/);
 });
+
+test("does not trust an archive that understates its unpacked size", () => {
+  const bomb = zipSync({ "assets/big.bin": new Uint8Array(210 * 1024 * 1024) }, { level: 0 });
+  const view = new DataView(bomb.buffer, bomb.byteOffset, bomb.byteLength);
+  const directory = view.getUint32(bomb.length - 22 + 16, true);
+  view.setUint32(directory + 24, 0, true); // declared unpacked size
+  expect(() => loadProject(bomb)).toThrow(/завеликий/);
+});

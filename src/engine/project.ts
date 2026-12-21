@@ -29,9 +29,10 @@ export function loadProject(bytes: Uint8Array): Project {
     let count = 0;
     let total = 0;
     files = unzipSync(bytes, {
-      filter: ({ name, originalSize }) => {
+      filter: ({ name, size, originalSize }) => {
         if (!/^(src|assets|youngandroidproject)\//.test(name)) return false;
-        total += originalSize;
+        // Stored files are copied by their packed size, whatever unpacked size they declare.
+        total += Math.max(size, originalSize);
         if (++count > MAX_FILES || total > MAX_UNPACKED_BYTES) throw new ProjectError("Проєкт завеликий, щоб його відкрити.");
         return true;
       },
