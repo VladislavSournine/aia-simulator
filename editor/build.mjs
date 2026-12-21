@@ -38,9 +38,11 @@ let page = readFileSync(join(appengine, "war/index.jsp"), "utf8")
   .replace(/aiblockly-@\w+@\.js/, readdirSync(join(out, "ode")).find((file) => file.startsWith("aiblockly-")))
   .replace(/<%[\s\S]*?%>/g, "")
   .replace(/<!--meta name="gwt:property"[^>]*-->/, `<script src="host.js"></script>`)
+  // Tauri parses pages as if scripts were off, which moves this message out of its hidden place.
+  .replace(/<noscript>[\s\S]*?<\/noscript>/, "")
   .replace("</head>", `  <link type="text/css" rel="stylesheet" href="aia.css">\n  </head>`)
   .trim();
-if (/<%|@\w+@/.test(page) || !page.includes("host.js") || !page.includes("messages.js")) throw new Error("index.jsp has changed, check the replacements");
+if (/<%|@\w+@|<noscript/.test(page) || !page.includes("host.js") || !page.includes("messages.js")) throw new Error("index.jsp has changed, check the replacements");
 
 // Scripts inside the page move to files: the application's rules forbid inline ones.
 let inline = 0;
