@@ -21,7 +21,16 @@ export function startEditor(frame: HTMLIFrameElement, onRun: (name: string, byte
       if (!saved && !window.confirm("Не вдалося зберегти останні зміни. Усе одно закрити?")) event.preventDefault();
     });
   }
-  frame.src = "editor/index.html?locale=uk";
+  void language(store).then((locale) => (frame.src = `editor/index.html?locale=${encodeURIComponent(locale)}`));
+}
+
+/** The language chosen in the editor's own menu, which keeps it in its settings. */
+async function language(store: ProjectStore): Promise<string> {
+  try {
+    return JSON.parse(await store.pref("settings")).GeneralSettings.LastLocale || "uk";
+  } catch {
+    return "uk";
+  }
 }
 
 /** The editor saves by itself a few seconds after a change; closing must not lose those seconds. */

@@ -1,9 +1,8 @@
 /* The MIT logo is not ours to use. */
 .ode-Logo { content: url("icon.png") !important; width: 32px !important; height: 32px !important; margin: 0 8px !important; }
 /* What needs a server or a phone. */
-.ode-TopPanelLinks,
+.ode-TopPanelLinks > :not(:first-child),
 .ode-NoProjectsMessage,
-[title*="зі сховища"],
 [aria-label="Connect menu"],
 [aria-label="Build menu"] { display: none !important; }
 .ode-TopPanel div:has(> .aia-run) { display: flex; align-items: center; justify-content: flex-end; }

@@ -21,7 +21,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' blob: data:; media-src blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: ipc: http://ipc.localhost ask:",
+      "csp": "default-src 'self'; script-src 'self'; img-src 'self' blob: data:; media-src blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: ipc: http://ipc.localhost ask:; object-src 'none'; base-uri 'self'; form-action 'none'",
       "dangerousDisableAssetCspModification": [
         "script-src",
         "style-src"

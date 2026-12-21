@@ -6,12 +6,7 @@
     <meta http-equiv="X-UA-Compatible" content="IE=10">
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="gwt:property" content="locale=uk">
-    <script>
-      window.aiaStore = parent.aiaStore;
-      window.alert = function (text) { parent.alert(text); };
-      window.confirm = function (text) { return parent.confirm(text); };
-    </script>
+    <script src="host.js"></script>
     <!-- Title is set at runtime. -->
     <title> </title>
     
@@ -34,7 +29,7 @@
         <h2> App Inventor needs JavaScript enabled to run.</h2>
       </div>
     </noscript>
-    <script type="text/javascript" src="ode/messages_uk.nocache.js"></script>
+    <script src="messages.js"></script>
     <link type="text/css" rel="stylesheet" href="aia.css">
   </head>
 
@@ -51,16 +46,7 @@
       </ul>
     </div>
     
-    <script type="text/javascript">
-      (function() {
-        setTimeout(function() {
-          var block = document.getElementById('odeblock');
-          if (block) {
-            block.style.display = 'block';
-          }
-        }, 2000);
-      })();
-    </script>
+    <script src="page1.js"></script>
     <script src="static/js/tutorial.js"></script>
     <script type="text/javascript" src="static/closure-compiler/base.js"></script>
     <script type="text/javascript" src="ode/aiblockly-501c6c57e8aa7fa781249537e2a1397cff2c137093c9c42d5b9a06d2ec9d7f10.cache.js"></script>
@@ -73,19 +59,7 @@
     <script type="text/javascript" src="static/js/jszip.min.js"></script>
     <script type="text/javascript" src="ode/ode.nocache.js"></script>
     <script type="text/javascript" src="static/js/blockly-field-colour-13.5.1.min.js"></script>
-    <script type="text/javascript">
-      // Register FieldColour plugin for Blockly v11 compatibility
-      if (typeof window.registerFieldColour === 'function') {
-        window.registerFieldColour();
-      } else if (typeof registerFieldColour === 'function') {
-        registerFieldColour();
-      }
-
-      // Make FieldColour available as Blockly.FieldColour
-      if (typeof window.FieldColour === 'function') {
-        Blockly.FieldColour = window.FieldColour;
-      }
-    </script>
+    <script src="page2.js"></script>
     <script src="static/leaflet/leaflet.js"></script>
     <script src="static/leaflet/leaflet.toolbar.js"></script>
     <script src="static/leaflet/leaflet-vector-markers.min.js"></script>
@@ -94,10 +68,6 @@
     <script src="static/leaflet/Leaflet.Editable.js"></script>
     <script src="static/leaflet/leaflet.geometryutil.js"></script>
     <script src="static/leaflet/leaflet.snap.js"></script>
-    <script>
-      if (window.navigator.userAgent.indexOf("MSIE") != -1){
-          document.getElementById("unsupported").style.display = 'block';
-      }
-    </script>
+    <script src="page3.js"></script>
   </body>
 </html>

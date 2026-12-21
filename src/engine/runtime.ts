@@ -1,5 +1,5 @@
 import type { Block } from "./blocks";
-import { Interpreter, isSupportedBlock, Scope, type Host } from "./interpreter";
+import { EndlessError, Interpreter, isSupportedBlock, Scope, type Host } from "./interpreter";
 import type { ComponentNode, Screen } from "./project";
 import { SCHEMA } from "./schema";
 import { BlockError, isRef, parseColor, toBoolean, toNumber, toText, type Value } from "./values";
@@ -150,12 +150,19 @@ export class Runtime implements Host {
     try {
       action();
     } catch (e) {
-      if (e instanceof RangeError) this.emit({ kind: "error", where, message: "Процедура або подія викликає сама себе без кінця." });
+      if (e instanceof EndlessError || e instanceof RangeError) this.stopTimers();
+      if (e instanceof RangeError) this.emit({ kind: "error", where, message: "Процедура або подія викликає сама себе без кінця. Таймери зупинено, виправте блоки й перезапустіть." });
       else this.emit({ kind: "error", where, message: e instanceof Error ? e.message : String(e) });
     } finally {
       this.depth--;
       this.version++;
     }
+  }
+
+  /** A timer would repeat the same endless handler many times a second and freeze the window. */
+  private stopTimers() {
+    this.started = false;
+    this.timers.clear();
   }
 
   private emit(effect: Effect) {

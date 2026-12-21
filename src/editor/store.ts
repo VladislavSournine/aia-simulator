@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, zipSync } from "fflate";
 import { toBlob } from "../engine/mime";
-import { ProjectError, unpack } from "../engine/project";
+import { checkFileName, ProjectError, unpack } from "../engine/project";
 import type { Disk } from "./disk";
 import { applySettings, formatProperties, parseProperties, toSettings } from "./properties";
 
@@ -157,6 +157,7 @@ export class ProjectStore {
     }
     const [, id, file] = /^(-?\d+)\/(assets\/(?:[^/]+\/)*[^/]+)$/.exec(target ?? "") ?? [];
     if (!file) throw new Error("Цей вид файлів програма не підтримує.");
+    checkFileName(file);
     this.forgetUrl(`${id}/${file}`);
     return response("SUCCESS", await this.change(Number(id), (files) => files.set(file, bytes)));
   }

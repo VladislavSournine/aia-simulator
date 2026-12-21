@@ -15,12 +15,13 @@ const out = new URL("../public/editor", import.meta.url).pathname;
 if (existsSync(out)) throw new Error(`Remove ${out} first: old compiled files must not stay next to new ones`);
 
 const appengine = join(sources, "appinventor/appengine");
-execFileSync(ant, ["-Dskip.ios=true", "-DDocs.uptodate=true", "-Dlocal.services=true", "-Dlocale=uk", "-Drelease=true",
+execFileSync(ant, ["-Dskip.ios=true", "-DDocs.uptodate=true", "-Dlocal.services=true",
+  "-Dclient.flags=-XnocodeSplitting", "-Drelease=true",
   "CopyToBuildWar", "YaClientApp", "CopyToBuildWarPost"], { cwd: appengine, stdio: "inherit" });
 
 const war = join(appengine, "build/war");
 mkdirSync(out, { recursive: true });
-const unused = /\.gwt\.rpc$|compilation-mappings\.txt$|\.devmode\.js$|messages(_(?!uk\.)\w+)?\.nocache\.js$/;
+const unused = /\.gwt\.rpc$|compilation-mappings\.txt$|\.devmode\.js$|messages_(ru|he)\.nocache\.js$|messages_\w+\.cache\.js$/;
 for (const part of ["ode", "static", "images", "favicon.ico"]) {
   cpSync(join(war, part), join(out, part), { recursive: true, filter: (file) => !unused.test(file) });
 }
@@ -32,20 +33,28 @@ cpSync(join(sources, "LICENSE"), join(out, "LICENSE"));
 let page = readFileSync(join(appengine, "war/index.jsp"), "utf8")
   .replace(/<% if \(!gatag[\s\S]*?<% } %>/g, "")
   .replace(/<% if \(!odeBase[\s\S]*?<% } %>/g, "")
-  .replaceAll("<%=translation%>", "ode/messages_uk.nocache.js")
+  .replace(/<script[^>]*src="<%=translation%>"[^>]*><\/script>/, `<script src="messages.js"></script>`)
   .replaceAll("<%= odeBase %>", "")
   .replace(/aiblockly-@\w+@\.js/, readdirSync(join(out, "ode")).find((file) => file.startsWith("aiblockly-")))
   .replace(/<%[\s\S]*?%>/g, "")
-  .replace(/<!--meta name="gwt:property"[^>]*-->/, `<meta name="gwt:property" content="locale=uk">
-    <script>
-      window.aiaStore = parent.aiaStore;
-      window.alert = function (text) { parent.alert(text); };
-      window.confirm = function (text) { return parent.confirm(text); };
-    </script>`)
+  .replace(/<!--meta name="gwt:property"[^>]*-->/, `<script src="host.js"></script>`)
   .replace("</head>", `  <link type="text/css" rel="stylesheet" href="aia.css">\n  </head>`)
   .trim();
-if (/<%|@\w+@/.test(page) || !page.includes("aiaStore")) throw new Error("index.jsp has changed, check the replacements");
+if (/<%|@\w+@/.test(page) || !page.includes("host.js") || !page.includes("messages.js")) throw new Error("index.jsp has changed, check the replacements");
+
+// Scripts inside the page move to files: the application's rules forbid inline ones.
+let inline = 0;
+page = page.replace(/<script(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/script>/g, (_, code) => {
+  const name = `page${++inline}.js`;
+  writeFileSync(join(out, name), code);
+  return `<script src="${name}"></script>`;
+});
 writeFileSync(join(out, "index.html"), page);
+const languages = readdirSync(join(out, "ode")).flatMap((file) => /^messages_(\w+)\.nocache\.js$/.exec(file)?.[1] ?? []);
+for (const name of ["host.js", "messages.js"]) {
+  const code = readFileSync(new URL(name, import.meta.url), "utf8");
+  writeFileSync(join(out, name), code.replace("[/* languages */]", JSON.stringify(languages)));
+}
 
 const size = (path) => (statSync(path).isDirectory() ? readdirSync(path).reduce((sum, f) => sum + size(join(path, f)), 0) : statSync(path).size);
 console.log(`public/editor: ${(size(out) / 1048576).toFixed(1)} MB`);

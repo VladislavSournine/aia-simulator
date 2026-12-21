@@ -1,8 +1,37 @@
 diff --git a/appinventor/appengine/src/com/google/appinventor/YaClient.gwt.xml b/appinventor/appengine/src/com/google/appinventor/YaClient.gwt.xml
-index 2b9a7f1..1407ebc 100644
+index 2b9a7f1..0a9ea13 100644
 --- a/appinventor/appengine/src/com/google/appinventor/YaClient.gwt.xml
 +++ b/appinventor/appengine/src/com/google/appinventor/YaClient.gwt.xml
-@@ -183,7 +183,7 @@
+@@ -11,7 +11,8 @@
+   -->
+ 
+   <inherits name='com.google.gwt.user.UserAgent'/>
+-  <set-property name="user.agent" value="safari,gecko1_8" />
++  <!-- Both desktop web views count as "safari". -->
++  <set-property name="user.agent" value="safari" />
+   <!--  <set-property name="compiler.useSourceMaps" value="true" /> -->
+ 
+   <!-- inherits -->
+@@ -131,8 +132,6 @@
+   <extend-property name="locale" values="fr_FR"/>
+   <!-- Italian -->
+   <extend-property name="locale" values="it_IT"/>
+-  <!-- Russian -->
+-  <extend-property name="locale" values="ru"/>
+   <!-- Korean -->
+   <extend-property name="locale" values="ko_KR"/>
+   <!-- Swedish -->
+@@ -163,6 +162,9 @@
+   <extend-property name="locale" values="ja"/>
+ 
+   <set-property-fallback name="locale" value="en"/>
++  <!-- One compiled file for all languages, and no scripts written into the page. -->
++  <collapse-property name="locale" values="*"/>
++  <set-configuration-property name="installCode" value="false"/>
+ 
+   <set-configuration-property name="includeSourceMapUrl" value="/ode/__HASH___sourceMap__FRAGMENT__.json"/>
+   <set-property name="compiler.useSourceMaps" value="true"/>
+@@ -183,7 +185,7 @@
    </replace-with>
  
    <replace-with class="com.google.appinventor.client.local.LocalTokenAuthService">
@@ -69,6 +98,120 @@ index 534368f..a33377b 100644
      Config config = getSystemConfig();
      String logoUrl = config.getLogoUrl();
  
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/editor/simple/palette/ComponentHelpWidget.java b/appinventor/appengine/src/com/google/appinventor/client/editor/simple/palette/ComponentHelpWidget.java
+index efca579..0a7e4f8 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/editor/simple/palette/ComponentHelpWidget.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/editor/simple/palette/ComponentHelpWidget.java
+@@ -14,6 +14,9 @@ import com.google.common.base.Strings;
+ import com.google.gwt.event.logical.shared.CloseEvent;
+ import com.google.gwt.event.logical.shared.CloseHandler;
+ import com.google.gwt.resources.client.ImageResource;
++import com.google.gwt.safehtml.shared.SafeHtmlUtils;
++import com.google.gwt.safehtml.shared.SimpleHtmlSanitizer;
++import com.google.gwt.safehtml.shared.UriUtils;
+ import com.google.gwt.user.client.Window;
+ import com.google.gwt.user.client.ui.FlowPanel;
+ import com.google.gwt.user.client.ui.HTML;
+@@ -51,7 +54,8 @@ public final class ComponentHelpWidget extends AbstractPaletteItemWidget {
+           && !scd.getHelpString().isEmpty()) {
+         translatedHelpText = scd.getHelpString();
+       }
+-      HTML helpText = new HTML(translatedHelpText);
++      HTML helpText = new HTML(scd.getExternal()
++          ? SimpleHtmlSanitizer.sanitizeHtml(translatedHelpText).asString() : translatedHelpText);
+       helpText.setStyleName("ode-ComponentHelpPopup-Body");
+ 
+       // Create panel to hold the above three widgets and act as the
+@@ -89,7 +93,7 @@ public final class ComponentHelpWidget extends AbstractPaletteItemWidget {
+       }
+       if (!scd.getVersionName().equals("")) {
+         HTML html = new HTML("<b>" + MESSAGES.externalComponentVersion() + "</b> " +
+-            scd.getVersionName());
++            SafeHtmlUtils.htmlEscape(scd.getVersionName()));
+         html.setStyleName("ode-ComponentHelpPopup-Body");
+         inner.add(html);
+       } else if (version > 0) {
+@@ -98,8 +102,9 @@ public final class ComponentHelpWidget extends AbstractPaletteItemWidget {
+         inner.add(html);
+       }
+       if (scd.getExternal() && scd.getDateBuilt() != null && !scd.getDateBuilt().equals("")) {
+-        String date = scd.getDateBuilt().split("T")[0];
+-        HTML dateCreatedHtml = new HTML("<b>" + MESSAGES.dateBuilt() + "</b> <time datetime=\"" + scd.getDateBuilt() + "\">" + date + "</time>");
++        String built = SafeHtmlUtils.htmlEscape(scd.getDateBuilt());
++        String date = built.split("T")[0];
++        HTML dateCreatedHtml = new HTML("<b>" + MESSAGES.dateBuilt() + "</b> <time datetime=\"" + built + "\">" + date + "</time>");
+         dateCreatedHtml.setStyleName("ode-ComponentHelpPopup-Body");
+         inner.add(dateCreatedHtml);
+       }
+@@ -111,7 +116,7 @@ public final class ComponentHelpWidget extends AbstractPaletteItemWidget {
+       }
+       if (scd.getExternal() && !"".equals(scd.getLicense())) {
+         String license = scd.getLicense();
+-        HTML viewLicenseHTML = new HTML("<a href=\"" + license + "\" target=\"_blank\">" +
++        HTML viewLicenseHTML = new HTML("<a href=\"" + SafeHtmlUtils.htmlEscape(UriUtils.sanitizeUri(license)) + "\" target=\"_blank\">" +
+             MESSAGES.viewLicense() + "</a>");
+         viewLicenseHTML.setStyleName("ode-ComponentHelpPopup-Link");
+         inner.add(viewLicenseHTML);
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/editor/youngandroid/properties/YoungAndroidChatbotModelPropertyEditor.java b/appinventor/appengine/src/com/google/appinventor/client/editor/youngandroid/properties/YoungAndroidChatbotModelPropertyEditor.java
+index 1def062..61caa39 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/editor/youngandroid/properties/YoungAndroidChatbotModelPropertyEditor.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/editor/youngandroid/properties/YoungAndroidChatbotModelPropertyEditor.java
+@@ -74,7 +74,7 @@ public class YoungAndroidChatbotModelPropertyEditor extends ChoicePropertyEditor
+               String choiceInfo = response.getText();
+               setChatProxInfo(choiceInfo);
+               String choiceString = getChatProxyInfo("model");
+-              JSONObject choiceJson = JSONParser.parse(choiceString).isObject();
++              JSONObject choiceJson = JSONParser.parseStrict(choiceString).isObject();
+               Iterator<String> keys = choiceJson.keySet().iterator();
+               Choice[] values = new
+                 Choice[choiceJson.size() + 1];
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/editor/youngandroid/properties/YoungAndroidChatbotProviderPropertyEditor.java b/appinventor/appengine/src/com/google/appinventor/client/editor/youngandroid/properties/YoungAndroidChatbotProviderPropertyEditor.java
+index a5968ac..af100df 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/editor/youngandroid/properties/YoungAndroidChatbotProviderPropertyEditor.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/editor/youngandroid/properties/YoungAndroidChatbotProviderPropertyEditor.java
+@@ -64,7 +64,7 @@ public class YoungAndroidChatbotProviderPropertyEditor extends ChoicePropertyEdi
+               String choiceInfo = response.getText();
+               setChatProxInfo(choiceInfo);
+               String choiceString = getChatProxyInfo("provider");
+-              JSONArray providerArray = JSONParser.parse(choiceString).isArray();
++              JSONArray providerArray = JSONParser.parseStrict(choiceString).isArray();
+               Choice[] values = new Choice[providerArray.size()];
+               for (int i = 0; i < providerArray.size(); i++) {
+                 String value = providerArray.get(i).isString().stringValue();
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/explorer/folder/FolderManager.java b/appinventor/appengine/src/com/google/appinventor/client/explorer/folder/FolderManager.java
+index 4f3f9b9..b2e7ae6 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/explorer/folder/FolderManager.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/explorer/folder/FolderManager.java
+@@ -51,7 +51,7 @@ public final class FolderManager {
+       return;
+     }
+ 
+-    JSONObject folderJSON = JSONParser.parse(foldersAsString).isObject();
++    JSONObject folderJSON = JSONParser.parseStrict(foldersAsString).isObject();
+     if (folderJSON.get(FolderJSONKeys.PROJECTS).isArray().size() == 0
+         && folderJSON.get(FolderJSONKeys.CHILD_FOLDERS).isArray().size() == 0) {
+       LOG.info("Global folder is empty");
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/explorer/youngandroid/AssetList.java b/appinventor/appengine/src/com/google/appinventor/client/explorer/youngandroid/AssetList.java
+index 7295402..6aad181 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/explorer/youngandroid/AssetList.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/explorer/youngandroid/AssetList.java
+@@ -24,6 +24,7 @@ import com.google.appinventor.shared.rpc.project.youngandroid.YoungAndroidAssets
+ import com.google.appinventor.shared.rpc.project.youngandroid.YoungAndroidProjectNode;
+ import com.google.appinventor.shared.storage.StorageUtil;
+ import com.google.gwt.event.dom.client.ClickEvent;
++import com.google.gwt.safehtml.shared.SafeHtmlUtils;
+ import com.google.gwt.event.dom.client.ClickHandler;
+ import com.google.gwt.event.dom.client.MouseMoveEvent;
+ import com.google.gwt.event.dom.client.MouseMoveHandler;
+@@ -188,7 +189,7 @@ public class AssetList extends Composite implements ProjectChangeListener {
+         } else if (StorageUtil.isTextFile(fileSuffix)) {
+           treeItemText += new Image(images.mediaIconFile());
+         }
+-        treeItemText += nodeName + "</span>";
++        treeItemText += SafeHtmlUtils.htmlEscape(nodeName) + "</span>";
+         TreeItem treeItem = new TreeItem(new HTML(treeItemText));
+         // keep a pointer from the tree item back to the actual node
+         treeItem.setUserObject(node);
 diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalCalls.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalCalls.java
 new file mode 100644
 index 0000000..56bbfb9
@@ -188,10 +331,10 @@ index 4555ebe..70607f5 100644
  }
 diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalHost.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalHost.java
 new file mode 100644
-index 0000000..09e35d5
+index 0000000..63c052b
 --- /dev/null
 +++ b/appinventor/appengine/src/com/google/appinventor/client/local/LocalHost.java
-@@ -0,0 +1,60 @@
+@@ -0,0 +1,62 @@
 +// -*- mode: java; c-basic-offset: 2; -*-
 +// Released under the Apache License, Version 2.0
 +// http://www.apache.org/licenses/LICENSE-2.0
@@ -202,6 +345,7 @@ index 0000000..09e35d5
 +import com.google.appinventor.client.Ode;
 +import com.google.gwt.core.client.JavaScriptObject;
 +import com.google.gwt.event.dom.client.ClickHandler;
++import com.google.gwt.i18n.client.LocaleInfo;
 +import com.google.gwt.user.client.rpc.AsyncCallback;
 +import com.google.gwt.user.client.ui.Button;
 +import com.google.gwt.user.client.ui.FlowPanel;
@@ -215,7 +359,8 @@ index 0000000..09e35d5
 +    if (!(Ode.getInstance().getProjectService() instanceof LocalProjectService)) {
 +      return;
 +    }
-+    Button run = new Button("\u25B6 Запустити", (ClickHandler) event -> run());
++    Button run = new Button("\u25B6 " + (LocaleInfo.getCurrentLocale().getLocaleName().equals("uk") ? "Запустити" : "Run"),
++        (ClickHandler) event -> run());
 +    run.setStyleName("aia-run");
 +    panel.insert(run, 0);
 +    exportSave();
@@ -1092,6 +1237,19 @@ index 55d7973..dc1c525 100644
 +    LocalCalls.unsupported(callback);
    }
  }
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/style/neo/ProjectToolbarNeo.ui.xml b/appinventor/appengine/src/com/google/appinventor/client/style/neo/ProjectToolbarNeo.ui.xml
+index ef5726b..d3744e9 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/style/neo/ProjectToolbarNeo.ui.xml
++++ b/appinventor/appengine/src/com/google/appinventor/client/style/neo/ProjectToolbarNeo.ui.xml
+@@ -24,7 +24,7 @@
+       <actions:ImportProjectAction/>
+     </ai:ToolbarItem>
+     <ai:ToolbarItem name="ImportTemplate" icon="cloud_download" align="left"
+-                    styleName="ode-ProjectListButton bcenter" tooltip="{messages.importTemplateButton}">
++                    visible="false" styleName="ode-ProjectListButton bcenter" tooltip="{messages.importTemplateButton}">
+       <actions:ImportTemplateAction/>
+     </ai:ToolbarItem>
+     <ai:ToolbarItem name="Folder" icon="create_new_folder" ui:field="newFolderItem" align="left"
 diff --git a/appinventor/appengine/src/com/google/appinventor/client/style/neo/TopToolbarNeo.ui.xml b/appinventor/appengine/src/com/google/appinventor/client/style/neo/TopToolbarNeo.ui.xml
 index ce53642..a97e049 100644
 --- a/appinventor/appengine/src/com/google/appinventor/client/style/neo/TopToolbarNeo.ui.xml
@@ -1239,6 +1397,37 @@ index c6bc2fb..15c6a5c 100644
    }
    handleDroppedItem(droppedItem, doUploadKeystore);
  }
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/wizards/TemplateUploadWizard.java b/appinventor/appengine/src/com/google/appinventor/client/wizards/TemplateUploadWizard.java
+index 453e141..387f8ac 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/wizards/TemplateUploadWizard.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/wizards/TemplateUploadWizard.java
+@@ -179,7 +179,7 @@ public class TemplateUploadWizard extends Wizard implements NewUrlDialogCallback
+   public static void setStoredTemplateUrls(String jsonStr) {
+     if (jsonStr == null || jsonStr.length() == 0)
+       return;
+-    JSONValue jsonVal = JSONParser.parseLenient(jsonStr);
++    JSONValue jsonVal = JSONParser.parseStrict(jsonStr);
+     JSONArray jsonArr = jsonVal.isArray();
+     for (int i = 0; i < jsonArr.size(); i++) {
+       JSONValue value = jsonArr.get(i);
+@@ -285,7 +285,7 @@ public class TemplateUploadWizard extends Wizard implements NewUrlDialogCallback
+    * @return ArrayList of TemplateInfo objects
+    */
+   protected static ArrayList<TemplateInfo> getTemplates() {
+-    JSONValue jsonVal = JSONParser.parseLenient(templateDataString);
++    JSONValue jsonVal = JSONParser.parseStrict(templateDataString);
+     JSONArray jsonArr = jsonVal.isArray();
+     ArrayList<TemplateInfo> templates = new ArrayList<TemplateInfo>();
+     for (int i = 0; i < jsonArr.size(); i++) {
+@@ -1004,7 +1004,7 @@ public class TemplateUploadWizard extends Wizard implements NewUrlDialogCallback
+ 
+             ArrayList<TemplateInfo> externalTemplates = new ArrayList<TemplateInfo>();
+ 
+-            JSONValue jsonVal = JSONParser.parseLenient(response.getText());
++            JSONValue jsonVal = JSONParser.parseStrict(response.getText());
+             JSONArray jsonArr = jsonVal.isArray();
+ 
+             for(int i = 0; i < jsonArr.size(); i++) {
 diff --git a/appinventor/appengine/src/com/google/appinventor/shared/storage/StorageUtil.java b/appinventor/appengine/src/com/google/appinventor/shared/storage/StorageUtil.java
 index fcd0946..b8f52c4 100644
 --- a/appinventor/appengine/src/com/google/appinventor/shared/storage/StorageUtil.java

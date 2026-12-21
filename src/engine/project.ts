@@ -24,6 +24,11 @@ const MAX_FILES = 5000;
 const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
 
 /** Files of an .aia archive by path, without folders and anything that is not part of a project. */
+/** The editor shows file names as part of its page, so they must not carry markup. */
+export function checkFileName(name: string) {
+  if (/[<>"\x00-\x1f]/.test(name)) throw new ProjectError(`Недозволені знаки в назві файлу: ${name}`);
+}
+
 export function unpack(bytes: Uint8Array): Record<string, Uint8Array> {
   try {
     let count = 0;
@@ -31,6 +36,7 @@ export function unpack(bytes: Uint8Array): Record<string, Uint8Array> {
     return unzipSync(bytes, {
       filter: ({ name, size, originalSize }) => {
         if (!/^(src|assets|youngandroidproject)\/.*[^/]$/.test(name)) return false;
+        checkFileName(name);
         // Stored files are copied by their packed size, whatever unpacked size they declare.
         total += Math.max(size, originalSize);
         if (++count > MAX_FILES || total > MAX_UNPACKED_BYTES) throw new ProjectError("Проєкт завеликий, щоб його відкрити.");

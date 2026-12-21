@@ -12,6 +12,9 @@ export interface Host {
 class BreakSignal extends Error {}
 const MAX_STEPS = 1_000_000;
 
+/** The program would never end by itself. */
+export class EndlessError extends BlockError {}
+
 export class Scope {
   private vars = new Map<string, Value>();
   constructor(private parent?: Scope) {}
@@ -53,7 +56,7 @@ export class Interpreter {
 
   /** Counts blocks and loop turns, so even an empty endless loop is stopped. */
   private tick() {
-    if (++this.steps > MAX_STEPS) throw new BlockError("Схоже на нескінченний цикл, обробник зупинено.");
+    if (++this.steps > MAX_STEPS) throw new EndlessError("Схоже на нескінченний цикл. Таймери зупинено, виправте блоки й перезапустіть.");
   }
 
   exec(block: Block, scope: Scope): Value {

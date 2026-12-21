@@ -171,3 +171,12 @@ test("run and closing wait for every save that has started, not only the first",
   store.save(id, path, "x").catch(() => undefined);
   expect(await store.flush()).toBe(false);
 });
+
+test("file names that could carry page code are refused on import and on upload", async () => {
+  const bad = "<img src=x onerror=alert(1)>.png";
+  const files = { ...unzipSync(gameBytes()), [`assets/${bad}`]: new Uint8Array(1) };
+  const answer = await store.upload("upload/project/Evil", new Blob([zipSync(files) as Uint8Array<ArrayBuffer>]));
+  expect(answer).toContain("NOT_PROJECT_ARCHIVE");
+  const id = await importGame();
+  await expect(store.upload(`upload/file/${id}/assets/${bad}`, new Blob(["x"]))).rejects.toThrow("назв");
+});
