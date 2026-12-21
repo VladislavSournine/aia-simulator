@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Симулятор .aia</title>
+  </head>
+  <body>
+    <header class="top">
+      <h1>Симулятор .aia</h1>
+      <button id="open" type="button" class="action main">Відкрити .aia</button>
+      <button id="restart" type="button" class="action needs-project">Перезапустити</button>
+      <button id="pause" type="button" class="action needs-project">Пауза</button>
+      <input id="file" type="file" accept=".aia" hidden />
+    </header>
+    <div class="screen-bar needs-project"><span id="project-name"></span><span id="screen-name"></span></div>
+    <p id="message" role="alert" hidden></p>
+    <main class="columns">
+      <section class="column" aria-label="Змінні та журнал">
+        <h2>Змінні</h2>
+        <dl id="globals" class="scroll"></dl>
+        <h2>Журнал</h2>
+        <ol id="log" class="scroll"></ol>
+      </section>
+      <section id="viewer" class="column" aria-label="Перегляд">
+        <h2>Перегляд</h2>
+        <div class="scroll stage">
+          <div class="empty">
+            <p>Перетягніть сюди файл .aia</p>
+            <button id="open-empty" type="button" class="action main">Вибрати файл</button>
+          </div>
+          <div class="phone-frame"><div id="phone"></div></div>
+        </div>
+      </section>
+      <section class="column" aria-label="Компоненти">
+        <h2>Компоненти</h2>
+        <div id="tree" class="scroll"></div>
+      </section>
+      <section class="column" aria-label="Властивості">
+        <h2>Властивості</h2>
+        <div id="selected-name"></div>
+        <dl id="properties" class="scroll"></dl>
+      </section>
+    </main>
+    <script type="module" src="/src/ui/main.ts"></script>
+  </body>
+</html>

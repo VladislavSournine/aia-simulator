@@ -1,0 +1,65 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--background); color: var(--text); font: var(--text-m) var(--font); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+/* Window */
+.top { display: flex; align-items: center; gap: var(--space-2); min-height: 48px; padding: 0 var(--space-4); background: var(--surface); border-bottom: 2px solid var(--border); }
+.top h1 { margin: 0 auto 0 0; font-size: var(--text-l); font-weight: 500; }
+.action { padding: var(--space-1) var(--space-3); min-height: 32px; border: 0; border-radius: var(--radius); background: var(--hover); color: var(--text); font: 500 var(--text-m) var(--font); cursor: pointer; }
+.action:hover { background: var(--border); }
+.action.main { background: var(--primary); color: var(--on-primary); }
+.action.main:hover { background: var(--primary-hover); }
+body:not(.loaded) .needs-project { display: none; }
+.screen-bar { display: flex; gap: var(--space-3); padding: var(--space-2) var(--space-4); background: var(--bar); font-weight: 500; }
+#message { margin: 0; padding: var(--space-2) var(--space-4); background: var(--surface); color: var(--error); }
+.columns { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(200px, 1fr) minmax(376px, 2fr) minmax(190px, 1fr) minmax(220px, 1fr); }
+.column { min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--surface); border-right: 1px solid var(--border); }
+.column h2 { margin: 0; padding: var(--space-2) var(--space-3); background: var(--tab-bar); font-size: var(--text-m); font-weight: 500; }
+.scroll { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 0; }
+#globals { flex: 0 1 auto; max-height: 40%; }
+#selected-name { padding: var(--space-2) var(--space-3); font-weight: 500; }
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--border); }
+.row dt { color: var(--text-soft); overflow-wrap: anywhere; }
+.row dd { margin: 0; overflow-wrap: anywhere; }
+.swatch { display: inline-block; width: 12px; height: 12px; margin-right: var(--space-1); border: 1px solid var(--border); vertical-align: -1px; }
+#log { list-style: none; font-size: var(--text-s); }
+#log li { padding: var(--space-1) var(--space-3); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.log-error { color: var(--error); }
+.log-warning { color: var(--warning); }
+.tree-row { display: flex; align-items: center; gap: var(--space-2); width: 100%; padding: var(--space-1) var(--space-3) var(--space-1) calc(var(--space-3) + var(--depth) * var(--space-4)); border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tree-row:hover { background: var(--hover); }
+.tree-row[aria-pressed="true"] { background: var(--selected); }
+.tree-row img { width: 16px; height: 16px; }
+@media (prefers-color-scheme: dark) { .tree-row img { filter: invert(1); } }
+
+/* Viewer */
+#viewer { background: var(--background); }
+.stage { display: flex; padding: var(--space-4); }
+.empty { margin: auto; text-align: center; color: var(--text-soft); }
+body.loaded .empty, body:not(.loaded) .phone-frame { display: none; }
+.phone-frame { margin: auto; padding: var(--space-4) var(--space-2); border-radius: 24px; background: var(--phone-frame); box-shadow: var(--shadow); }
+.paused .phone-frame { opacity: 0.6; }
+
+/* The phone imitates Android, so its look does not follow the window theme. */
+#phone { color-scheme: light; position: relative; width: 320px; height: 505px; display: flex; flex-direction: column; overflow: hidden; background: #ffffff; color: #000000; font-family: Roboto, "Segoe UI", system-ui, sans-serif; }
+.phone-title { flex: none; padding: 4px 8px; background: #696969; color: #ffffff; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-body, .c-row, .c-column { display: flex; background-size: 100% 100%; }
+.phone-body { position: relative; flex: 1; min-height: 0; flex-direction: column; }
+.c-column { flex-direction: column; min-width: 0; min-height: 0; }
+.c-row { flex-direction: row; min-width: 0; min-height: 0; }
+.c-label { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.c-button { min-width: 0; padding: 4px 8px; border: 0; background-color: #e0e0e0; background-size: 100% 100%; color: rgba(0, 0, 0, 0.87); font-family: inherit; white-space: pre-wrap; cursor: pointer; }
+.c-button:active { filter: brightness(0.88); }
+.c-button:disabled { opacity: 0.5; cursor: default; }
+.c-textbox { min-width: 0; padding: 6px; border: 0; border-bottom: 1px solid #757575; background-color: transparent; color: #000000; font-family: inherit; }
+.c-image { min-width: 0; min-height: 0; }
+.c-canvas { position: relative; min-width: 32px; min-height: 48px; overflow: hidden; background-size: 100% 100%; touch-action: none; user-select: none; }
+.c-canvas canvas { position: absolute; inset: 0; }
+.c-sprite { position: absolute; -webkit-user-drag: none; }
+.phone-vibration { position: absolute; z-index: 1000; top: 4px; right: 4px; padding: 0 8px; border-radius: 8px; background: #ffffff; color: #333333; font-size: 12px; line-height: 16px; pointer-events: none; }
+.phone-toast { position: absolute; z-index: 1000; bottom: 40px; left: 50%; transform: translateX(-50%); max-width: 90%; padding: 8px 16px; border-radius: 16px; background: #444444; color: #ffffff; font-size: 14px; }
+.phone-dialog-layer { position: absolute; z-index: 1001; inset: 0; display: flex; background: rgba(0, 0, 0, 0.5); }
+.phone-dialog { margin: auto; width: 85%; padding: 16px; border-radius: 4px; background: #ffffff; }
+.phone-dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.phone-dialog-buttons button { min-height: 36px; padding: 4px 12px; border: 0; border-radius: 3px; background: #e0e0e0; color: #000000; cursor: pointer; }

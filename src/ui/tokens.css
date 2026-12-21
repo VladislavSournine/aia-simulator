@@ -1,0 +1,50 @@
+/* Values from MIT App Inventor's Neo theme (lightNeo.css, darkNeo.css). See NOTICE. */
+:root {
+  color-scheme: light dark;
+  --primary: #a5cf47;
+  --primary-hover: #8fc202;
+  --on-primary: #222222;
+  --bar: #d2e0a6;
+  --tab-bar: #eef2e0;
+  --selected: rgba(167, 36, 122, 0.21);
+  --surface: #ffffff;
+  --background: #f7f9f2;
+  --border: #dddddd;
+  --hover: #eeeeee;
+  --text: #333333;
+  --text-soft: #555555;
+  --error: #b00020;
+  --warning: #7a4f00;
+  --focus: #112abb;
+  --phone-frame: #333333;
+  --shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  --font: "Poppins", system-ui, "Segoe UI", Helvetica, Arial, sans-serif;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-l: 16px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius: 4px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --primary: #6c8c24;
+    --primary-hover: #7a914a;
+    --on-primary: #111111;
+    --bar: #3d4a22;
+    --tab-bar: #2a3119;
+    --selected: rgba(162, 21, 114, 0.47);
+    --surface: #111111;
+    --background: #1a1a1a;
+    --border: #444444;
+    --hover: #222222;
+    --text: #dddddd;
+    --text-soft: #bbbbbb;
+    --error: #ff8a8a;
+    --warning: #ffcc66;
+    --focus: #67a7e3;
+    --phone-frame: #555555;
+  }
+}
