@@ -3,14 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Симулятор .aia</title>
+    <!-- The editor's own page needs looser rules; this one does not. -->
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'" />
+    <title>AIA Simulator</title>
   </head>
   <body>
+    <iframe id="editor" title="Редактор App Inventor"></iframe>
+    <div id="simulator">
     <header class="top">
-      <h1>Симулятор .aia</h1>
-      <button id="open" type="button" class="action main">Відкрити .aia</button>
+      <h1>Симулятор</h1>
+      <button id="open" type="button" class="action main wide-only">Відкрити .aia</button>
       <button id="restart" type="button" class="action needs-project">Перезапустити</button>
       <button id="pause" type="button" class="action needs-project">Пауза</button>
+      <button id="wide" type="button" class="action" aria-pressed="false">Докладно</button>
+      <button id="close" type="button" class="action" aria-label="Закрити симулятор">✕</button>
       <input id="file" type="file" accept=".aia" hidden />
     </header>
     <div class="screen-bar needs-project"><span id="project-name"></span><span id="screen-name"></span></div>
@@ -32,16 +38,17 @@
           <div class="phone-frame"><div id="phone"></div></div>
         </div>
       </section>
-      <section class="column" aria-label="Компоненти">
+      <section class="column wide-only" aria-label="Компоненти">
         <h2>Компоненти</h2>
         <div id="tree" class="scroll"></div>
       </section>
-      <section class="column" aria-label="Властивості">
+      <section class="column wide-only" aria-label="Властивості">
         <h2>Властивості</h2>
         <div id="selected-name"></div>
         <dl id="properties" class="scroll"></dl>
       </section>
     </main>
+    </div>
     <script type="module" src="/src/ui/main.ts"></script>
   </body>
 </html>

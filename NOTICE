@@ -2,4 +2,8 @@
 (https://github.com/mit-cml/appinventor-sources), Copyright MIT,
 ліцензія Apache License 2.0: http://www.apache.org/licenses/LICENSE-2.0
 
+Редактор у public/editor зібрано з коду MIT App Inventor (коміт 7109052) зі змінами, перелік яких
+лежить у editor/appinventor.patch. Copyright MIT, Apache License 2.0; текст: public/editor/LICENSE.
+Ліцензії сторонніх бібліотек, які він містить, указані в їхніх файлах.
+
 Ця програма не є продуктом MIT і не пов'язана з MIT.

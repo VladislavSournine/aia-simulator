@@ -1,0 +1,14 @@
+/* The MIT logo is not ours to use. */
+.ode-Logo { content: url("icon.png") !important; width: 32px !important; height: 32px !important; margin: 0 8px !important; }
+/* What needs a server or a phone. */
+.ode-TopPanelLinks,
+.ode-NoProjectsMessage,
+[title*="зі сховища"],
+[aria-label="Connect menu"],
+[aria-label="Build menu"] { display: none !important; }
+.ode-TopPanel div:has(> .aia-run) { display: flex; align-items: center; justify-content: flex-end; }
+.ode-TopPanel button.aia-run { height: 32px; margin: 0 12px; padding: 0 14px; border: 0; border-radius: 4px; background: #a5cf47; color: #222222; font: 500 14px Poppins, system-ui, sans-serif; white-space: nowrap; cursor: pointer; }
+.ode-TopPanel button.aia-run:hover { background: #8fc202; }
+.ode-TopPanel button.aia-run:focus-visible { outline: 2px solid #112abb; outline-offset: 1px; }
+/* Pictures of the MIT mascot in dialogs. */
+.ode-DialogBox img[src*="codi"], .ode-DialogBox img[src*="logo"] { display: none; }

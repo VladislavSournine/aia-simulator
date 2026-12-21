@@ -1,0 +1,1265 @@
+diff --git a/appinventor/appengine/src/com/google/appinventor/YaClient.gwt.xml b/appinventor/appengine/src/com/google/appinventor/YaClient.gwt.xml
+index 2b9a7f1..1407ebc 100644
+--- a/appinventor/appengine/src/com/google/appinventor/YaClient.gwt.xml
++++ b/appinventor/appengine/src/com/google/appinventor/YaClient.gwt.xml
+@@ -183,7 +183,7 @@
+   </replace-with>
+ 
+   <replace-with class="com.google.appinventor.client.local.LocalTokenAuthService">
+-    <when-type-is class="com.google.appinventor.shared.rpc.user.TokenAuthService"/>
++    <when-type-is class="com.google.appinventor.shared.rpc.tokenauth.TokenAuthService"/>
+     <when-property-is name="local.services" value="true"/>
+   </replace-with>
+ 
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/Ode.java b/appinventor/appengine/src/com/google/appinventor/client/Ode.java
+index e1f978c..6e72600 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/Ode.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/Ode.java
+@@ -39,8 +39,6 @@ import com.google.appinventor.client.explorer.project.Project;
+ import com.google.appinventor.client.explorer.project.ProjectChangeAdapter;
+ import com.google.appinventor.client.explorer.project.ProjectManager;
+ import com.google.appinventor.client.explorer.youngandroid.ProjectToolbar;
+-import com.google.appinventor.client.local.LocalProjectService;
+-import com.google.appinventor.client.local.LocalTokenAuthService;
+ import com.google.appinventor.client.local.LocalUserInfoService;
+ import com.google.appinventor.client.settings.Settings;
+ import com.google.appinventor.client.settings.user.UserSettings;
+@@ -1636,8 +1634,10 @@ public class Ode implements EntryPoint {
+     windowClosing = true;
+ 
+     // Unregister services with RPC status popup.
+-    rpcStatusPopup.unregister((ExtendedServiceProxy<?>) projectService);
+-    rpcStatusPopup.unregister((ExtendedServiceProxy<?>) userInfoService);
++    if (projectService instanceof ExtendedServiceProxy) {
++      rpcStatusPopup.unregister((ExtendedServiceProxy<?>) projectService);
++      rpcStatusPopup.unregister((ExtendedServiceProxy<?>) userInfoService);
++    }
+ 
+     // Save the user settings.
+     userSettings.saveSettings(null);
+@@ -2756,11 +2756,6 @@ public class Ode implements EntryPoint {
+       });
+   }
+ 
+-  public static Promise<?> exportProject() {
+-    return ((LocalProjectService) instance.projectService).exportProject(
+-        instance.getCurrentYoungAndroidProjectId());
+-  }
+-
+   // Used internally here so that the tutorial panel is only shown on
+   // the blocks or designer view, not the gallery or projects (or
+   // other) views. unlike setTutorialVisible, we do not side effect
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/TopPanel.java b/appinventor/appengine/src/com/google/appinventor/client/TopPanel.java
+index 534368f..a33377b 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/TopPanel.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/TopPanel.java
+@@ -11,6 +11,7 @@ import static com.google.appinventor.client.Ode.getSystemConfig;
+ 
+ import com.google.appinventor.client.actions.SelectLanguage;
+ 
++import com.google.appinventor.client.local.LocalHost;
+ import com.google.appinventor.client.widgets.DropDownButton;
+ import com.google.appinventor.client.widgets.DropDownItem;
+ import com.google.appinventor.client.widgets.TextButton;
+@@ -103,6 +104,7 @@ public class TopPanel extends Composite {
+      *  +------------------------------------------------+
+      */
+     bindUI();
++    LocalHost.install(rightPanel);
+     Config config = getSystemConfig();
+     String logoUrl = config.getLogoUrl();
+ 
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalCalls.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalCalls.java
+new file mode 100644
+index 0000000..56bbfb9
+--- /dev/null
++++ b/appinventor/appengine/src/com/google/appinventor/client/local/LocalCalls.java
+@@ -0,0 +1,58 @@
++// -*- mode: java; c-basic-offset: 2; -*-
++// Released under the Apache License, Version 2.0
++// http://www.apache.org/licenses/LICENSE-2.0
++
++package com.google.appinventor.client.local;
++
++import com.google.appinventor.client.utils.Promise;
++import com.google.gwt.core.client.GWT;
++import com.google.gwt.user.client.rpc.AsyncCallback;
++import java.util.function.Function;
++import jsinterop.annotations.JsFunction;
++
++/** Connects promises of {@link LocalStore} to GWT callbacks. */
++final class LocalCalls {
++  private LocalCalls() {}
++
++  /** Every failure reaches the callback, so the editor can show it. */
++  static <T, R> void pass(Promise<T> promise, AsyncCallback<R> callback, Function<T, R> convert) {
++    settle(promise,
++        value -> guarded(() -> {
++          R result;
++          try {
++            result = convert.apply((T) value);
++          } catch (RuntimeException e) {
++            callback.onFailure(e);
++            return;
++          }
++          callback.onSuccess(result);
++        }),
++        message -> guarded(() -> callback.onFailure(new Exception(message))));
++  }
++
++  static <R> void unsupported(AsyncCallback<R> callback) {
++    callback.onFailure(new UnsupportedOperationException("Not available without a server"));
++  }
++
++  private static void guarded(Runnable action) {
++    try {
++      action.run();
++    } catch (RuntimeException e) {
++      GWT.reportUncaughtException(e);
++    }
++  }
++
++  @JsFunction
++  interface Receiver<T> {
++    void accept(T value);
++  }
++
++  private static native void settle(Promise<?> promise, Receiver<Object> done,
++      Receiver<String> failed) /*-{
++    promise.then(function (value) {
++      done(value === undefined ? null : value);
++    }, function (error) {
++      failed(String(error && error.message || error));
++    });
++  }-*/;
++}
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalDownloader.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalDownloader.java
+index 4555ebe..70607f5 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/local/LocalDownloader.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/local/LocalDownloader.java
+@@ -6,36 +6,23 @@
+ package com.google.appinventor.client.local;
+ 
+ import com.google.appinventor.client.ErrorReporter;
+-import com.google.appinventor.client.Ode;
+ import com.google.appinventor.client.utils.Downloader;
+-import com.google.appinventor.client.utils.Promise;
+-import com.google.appinventor.shared.rpc.ServerLayout;
++import com.google.gwt.user.client.rpc.AsyncCallback;
+ 
+ public class LocalDownloader extends Downloader {
+   @Override
+   public final void download(String path) {
+     ErrorReporter.hide();
+-    String[] parts = path.split("/");
+-    if (ServerLayout.DOWNLOAD_PROJECT_SOURCE.equals(parts[1])) {
+-      String projectId = parts[parts.length - 1];
+-      LocalProjectService projectService = (LocalProjectService) Ode.getInstance().getProjectService();
+-      String tempProjectName = projectService.getProjectName(projectId);
+-      final String projectName = tempProjectName != null ? tempProjectName : "Project" + projectId;
+-      projectService.exportProject(Long.parseLong(projectId))
+-          .then(zip -> {
+-            String fileName = projectName + ".aia";
+-            triggerDownload(zip, fileName);
+-            return Promise.resolve(zip);
+-          });
+-    }
+-  }
++    LocalCalls.pass(LocalStore.download(path), new AsyncCallback<String>() {
++      @Override
++      public void onSuccess(String message) {
++        ErrorReporter.reportInfo(message);
++      }
+ 
+-  private static native void triggerDownload(String zipBase64, String fileName) /*-{
+-      var a = document.createElement("a");
+-      a.href = 'data:application/octet-stream;base64,' + zipBase64;
+-      a.download = fileName;
+-      document.body.appendChild(a);
+-      a.click();
+-      document.body.removeChild(a);
+-  }-*/;
++      @Override
++      public void onFailure(Throwable caught) {
++        ErrorReporter.reportError(caught.getMessage());
++      }
++    }, message -> message);
++  }
+ }
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalHost.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalHost.java
+new file mode 100644
+index 0000000..09e35d5
+--- /dev/null
++++ b/appinventor/appengine/src/com/google/appinventor/client/local/LocalHost.java
+@@ -0,0 +1,60 @@
++// -*- mode: java; c-basic-offset: 2; -*-
++// Released under the Apache License, Version 2.0
++// http://www.apache.org/licenses/LICENSE-2.0
++
++package com.google.appinventor.client.local;
++
++import com.google.appinventor.client.ErrorReporter;
++import com.google.appinventor.client.Ode;
++import com.google.gwt.core.client.JavaScriptObject;
++import com.google.gwt.event.dom.client.ClickHandler;
++import com.google.gwt.user.client.rpc.AsyncCallback;
++import com.google.gwt.user.client.ui.Button;
++import com.google.gwt.user.client.ui.FlowPanel;
++
++/** The parts of the editor window that talk to the desktop application around it. */
++public final class LocalHost {
++  private LocalHost() {}
++
++  /** Adds the button that saves the project and starts it in the simulator. */
++  public static void install(FlowPanel panel) {
++    if (!(Ode.getInstance().getProjectService() instanceof LocalProjectService)) {
++      return;
++    }
++    Button run = new Button("\u25B6 Запустити", (ClickHandler) event -> run());
++    run.setStyleName("aia-run");
++    panel.insert(run, 0);
++    exportSave();
++  }
++
++  private static void run() {
++    long projectId = Ode.getInstance().getCurrentYoungAndroidProjectId();
++    if (projectId == 0 || Ode.getInstance().getCurrentView() != Ode.DESIGNER) {
++      ErrorReporter.reportInfo("Спершу відкрийте проєкт");
++      return;
++    }
++    Ode.getInstance().getEditorManager().saveDirtyEditors(() ->
++        LocalCalls.pass(LocalStore.run(projectId), new AsyncCallback<Object>() {
++          @Override
++          public void onSuccess(Object result) {}
++
++          @Override
++          public void onFailure(Throwable caught) {
++            ErrorReporter.reportError(caught.getMessage());
++          }
++        }, result -> result));
++  }
++
++  private static void save(JavaScriptObject callback) {
++    Ode.getInstance().getEditorManager().saveDirtyEditors(() -> call(callback));
++  }
++
++  private static native void call(JavaScriptObject callback) /*-{
++    callback();
++  }-*/;
++
++  /** The application calls window.aiaSave(callback) before it closes. */
++  private static native void exportSave() /*-{
++    $wnd.aiaSave = $entry(@com.google.appinventor.client.local.LocalHost::save(*));
++  }-*/;
++}
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalProjectService.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalProjectService.java
+index 53e8bbc..3017ae3 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/local/LocalProjectService.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/local/LocalProjectService.java
+@@ -5,36 +5,11 @@
+ 
+ package com.google.appinventor.client.local;
+ 
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_ACCENT_COLOR;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_ACTIONBAR;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_APP_NAME;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_BLOCK_SUBSET;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_DEFAULTFILESCOPE;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_ICON;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_PRIMARY_COLOR;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_PRIMARY_COLOR_DARK;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_PROJECT_COLORS;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_SHOW_LISTS_AS_JSON;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_SIZING;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_THEME;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_TUTORIAL_URL;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_USES_LOCATION;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_VERSION_CODE;
+-import static com.google.appinventor.shared.settings.SettingsConstants.YOUNG_ANDROID_SETTINGS_VERSION_NAME;
+-
+ import com.google.appinventor.client.Ode;
+-import com.google.appinventor.client.jzip.GenerateOptions;
+-import com.google.appinventor.client.jzip.JSZip;
+-import com.google.appinventor.client.jzip.LoadOptions;
+-import com.google.appinventor.client.jzip.TextDecoder;
+-import com.google.appinventor.client.jzip.TextEncoder;
+-import com.google.appinventor.client.jzip.Type;
+-import com.google.appinventor.client.settings.project.ProjectSettings;
+-import com.google.appinventor.client.settings.project.YoungAndroidSettings;
+-import com.google.appinventor.client.utils.Promise;
+ import com.google.appinventor.components.common.YaVersion;
+ import com.google.appinventor.shared.properties.json.JSONUtil;
+ import com.google.appinventor.shared.rpc.RpcResult;
++import com.google.appinventor.shared.rpc.project.ChecksumedFileException;
+ import com.google.appinventor.shared.rpc.project.ChecksumedLoadFile;
+ import com.google.appinventor.shared.rpc.project.FileDescriptor;
+ import com.google.appinventor.shared.rpc.project.FileDescriptorWithContent;
+@@ -56,86 +31,22 @@ import com.google.appinventor.shared.rpc.project.youngandroid.YoungAndroidProjec
+ import com.google.appinventor.shared.rpc.project.youngandroid.YoungAndroidSourceFolderNode;
+ import com.google.appinventor.shared.rpc.project.youngandroid.YoungAndroidSourceNode;
+ import com.google.appinventor.shared.rpc.project.youngandroid.YoungAndroidYailNode;
+-import com.google.appinventor.shared.settings.SettingsConstants;
+ import com.google.appinventor.shared.storage.StorageUtil;
+-import com.google.gwt.core.client.Scheduler;
+-import com.google.gwt.typedarrays.shared.ArrayBuffer;
+ import com.google.gwt.user.client.rpc.AsyncCallback;
+ import java.util.ArrayList;
+ import java.util.HashMap;
+ import java.util.List;
+ import java.util.Map;
+-import java.util.logging.Logger;
+ 
++/** Works with projects through {@link LocalStore} instead of a server. */
+ public class LocalProjectService implements ProjectServiceAsync {
+-  private final Map<String, UserProject> projects = new HashMap<>();
+-  private final Map<Long, ProjectRootNode> projectData = new HashMap<>();
+-  private final Map<String, ArrayBuffer> contents = new HashMap<>();
+-
+-  String getProjectName(String projectId) {
+-    long hash = Long.parseLong(projectId);
+-    for (Map.Entry<String, UserProject> entry : projects.entrySet()) {
+-      if (entry.getValue().getProjectId() == hash) {
+-        return entry.getKey();
+-      }
+-    }
+-    return null;
+-  }
+-
+   @Override
+   public void newProject(String projectType, String projectName, NewProjectParameters params,
+       AsyncCallback<UserProject> callback) {
+-    long hash = projectName.hashCode();
+-    UserProject project = new UserProject(hash, projectName, projectType,
+-        System.currentTimeMillis(), System.currentTimeMillis());
+-    projects.put(projectName, project);
+-    YoungAndroidProjectNode root = new YoungAndroidProjectNode(projectName, hash);
+-    ProjectNode assetsNode = new YoungAndroidAssetsFolder("assets");
+-    YoungAndroidSourceFolderNode sourcesNode = new YoungAndroidSourceFolderNode("src");
+-    ProjectNode compsNode = new YoungAndroidComponentsFolder("assets/external_comps");
+-    root.addChild(assetsNode);
+-    root.addChild(sourcesNode);
+-    root.addChild(compsNode);
+-    projectData.put(hash, root);
+-    NewYoungAndroidProjectParameters youngAndroidParams = (NewYoungAndroidProjectParameters) params;
+-    String packageName = youngAndroidParams.getPackageName();
+-    YoungAndroidPackageNode packageNode = new YoungAndroidPackageNode(packageName,
+-        packageNameToPath(packageName));
+-    sourcesNode.addChild(packageNode);
+-
+-    String qualifiedName = youngAndroidParams.getQualifiedFormName();
+-    String formFileName = YoungAndroidFormNode.getFormFileId(qualifiedName);
+-    String formFileContents = getInitialFormPropertiesFileContents(qualifiedName, youngAndroidParams);
+-    contents.put(hash + ":" + formFileName, new TextEncoder("utf-8").encode(formFileContents));
+-    packageNode.addChild(new YoungAndroidFormNode(formFileName));
+-
+-    String blocksFileName = YoungAndroidBlocksNode.getBlocklyFileId(qualifiedName);
+-    contents.put(hash + ":" + blocksFileName, new TextEncoder("utf-8").encode(""));
+-    packageNode.addChild(new YoungAndroidBlocksNode(blocksFileName));
+-
+-    String projectPropertiesFileName = "youngandroidproject/project.properties";
+-    String projectPropertiesFileContents = "sizing=Responsive\n" +
+-        "color.primary.dark=&HFF303F9F\n" +
+-        "color.primary=&HFF3F51B5\n" +
+-        "color.accent=&HFFFF4081\n" +
+-        "aname=rl_maze\n" +
+-        "defaultfilescope=App\n" +
+-        "main=" + qualifiedName + ".Screen1\n" +
+-        "source=../src\n" +
+-        "actionbar=True\n" +
+-        "projectcolors={}\n" +
+-        "useslocation=False\n" +
+-        "assets=../assets\n" +
+-        "build=../build\n" +
+-        "name=" + projectName + "\n" +
+-        "showlistsasjson=True\n" +
+-        "theme=AppTheme.Light.DarkActionBar\n" +
+-        "versioncode=1\n" +
+-        "versionname=1.0\n";
+-    contents.put(hash + ":" + projectPropertiesFileName,
+-        new TextEncoder("utf-8").encode(projectPropertiesFileContents));
+-
+-    callback.onSuccess(project);
++    NewYoungAndroidProjectParameters parameters = (NewYoungAndroidProjectParameters) params;
++    String form = parameters.getQualifiedFormName();
++    LocalCalls.pass(LocalStore.create(projectName, form,
++        getInitialFormPropertiesFileContents(form, parameters)), callback, UserProject::valueOf);
+   }
+ 
+   /*
+@@ -169,84 +80,26 @@ public class LocalProjectService implements ProjectServiceAsync {
+     return newString;
+   }
+ 
++  private static String getInitialFormPropertiesFileContents(String qualifiedName) {
++    String[] parts = qualifiedName.split("\\.");
++    String formName = parts[parts.length - 1];
++    return "#|\n$JSON\n{\"authURL\":[],\"YaVersion\":\"" + YaVersion.YOUNG_ANDROID_VERSION
++        + "\",\"Source\":\"Form\",\"Properties\":{\"$Name\":\"" + formName
++        + "\",\"$Type\":\"Form\",\"$Version\":\"" + YaVersion.FORM_COMPONENT_VERSION
++        + "\",\"Uuid\":\"0\",\"Title\":\"" + formName + "\",\"AppName\":\""
++        + parts[parts.length - 2] + "\"}}\n|#";
++  }
++
+   @Override
+   public void newProjectFromTemplate(String projectName, String pathToZip,
+       AsyncCallback<UserProject> callback) {
+-
+-  }
+-
+-  private static String packageNameToPath(String packageName) {
+-    return "src/" + packageName.replace('.', '/');
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void newProjectFromExternalTemplate(String projectName, String zipData,
+       AsyncCallback<UserProject> callback) {
+-    UserProject project = new UserProject(projectName.hashCode(), projectName, "YoungAndroid", System.currentTimeMillis(), System.currentTimeMillis());
+-    projects.put(projectName, project);
+-    long hash = projectName.hashCode();
+-    YoungAndroidProjectNode root = new YoungAndroidProjectNode(projectName, hash);
+-    ProjectNode assetsNode = new YoungAndroidAssetsFolder("assets");
+-    ProjectNode sourcesNode = new YoungAndroidSourceFolderNode("src");
+-    ProjectNode compsNode = new YoungAndroidComponentsFolder("assets/external_comps");
+-    root.addChild(assetsNode);
+-    root.addChild(sourcesNode);
+-    root.addChild(compsNode);
+-    projectData.put(hash, root);
+-
+-    // Process the zip data
+-    final JSZip zip = new JSZip();
+-    zip.loadAsync(zipData, LoadOptions.create(true))
+-        .then0(() -> {
+-          final Map<String, ProjectNode> packagesMap = new HashMap<>();
+-          final List<Promise> promises = new ArrayList<>();
+-          zip.forEach((name, zipObject) -> {
+-            promises.add(
+-              zipObject.get(Type.ARRAY_BUFFER).then((buffer) -> {
+-                contents.put(hash + ":" + name, buffer);
+-                log(contents);
+-                return Promise.resolve(buffer);
+-              })
+-            );
+-            if (name.startsWith("assets/")) {
+-              if (name.startsWith("assets/external_comps/")) {
+-                // This is a file in the external components directory
+-                compsNode.addChild(new YoungAndroidComponentNode(StorageUtil.basename(name), name));
+-              } else {
+-                // This is a file in the assets directory
+-                assetsNode.addChild(new YoungAndroidAssetNode(StorageUtil.basename(name), name));
+-              }
+-            } else if (name.startsWith("src/")) {
+-              YoungAndroidSourceNode sourceNode = null;
+-              if (name.endsWith(".scm")) {
+-                sourceNode = new YoungAndroidFormNode(name);
+-              } else if (name.endsWith(".bky")) {
+-                sourceNode = new YoungAndroidBlocksNode(name);
+-              } else if (name.endsWith(".yail")) {
+-                sourceNode = new YoungAndroidYailNode(name);
+-              }
+-              if (sourceNode != null) {
+-                String packageName = StorageUtil.getPackageName(sourceNode.getQualifiedName());
+-                ProjectNode packageNode = packagesMap.get(packageName);
+-                if (packageNode == null) {
+-                  packageNode = new YoungAndroidPackageNode(packageName, packageNameToPath(packageName));
+-                  packagesMap.put(packageName, packageNode);
+-                  sourcesNode.addChild(packageNode);
+-                }
+-                packageNode.addChild(sourceNode);
+-              }
+-            }
+-          });
+-          Promise[] promisesArray = promises.toArray(new Promise[0]);
+-          return Promise.allOf(promisesArray).then0(() -> {
+-            callback.onSuccess(project);
+-            return Promise.resolve(null);
+-          });
+-        })
+-        .error(err -> {
+-          callback.onFailure(err);
+-          return null;
+-        });
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+@@ -256,258 +109,239 @@ public class LocalProjectService implements ProjectServiceAsync {
+ 
+   @Override
+   public void copyProject(long oldProjectId, String newName, AsyncCallback<UserProject> callback) {
+-
+-  }
+-
+-  public void renameProjects(List<Long> projectIds, List<String> projectNames,
+-      AsyncCallback<Void> callback) {
+-
++    LocalCalls.pass(LocalStore.copy(oldProjectId, newName), callback, UserProject::valueOf);
+   }
+ 
+   @Override
+   public void loginToGallery(AsyncCallback<RpcResult> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void sendToGallery(long projectId, AsyncCallback<RpcResult> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void loadFromGallery(String galleryId, AsyncCallback<UserProject> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void deleteProject(long projectId, AsyncCallback<Void> callback) {
+-
++    LocalCalls.pass(LocalStore.remove(projectId), callback, result -> null);
+   }
+ 
+   @Override
+   public void getProjects(AsyncCallback<long[]> callback) {
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void getProjectInfos(AsyncCallback<List<UserProject>> callback) {
+-    callback.onSuccess(new ArrayList<>());
++    LocalCalls.pass(LocalStore.projects(), callback, records -> {
++      List<UserProject> projects = new ArrayList<>();
++      for (String record : records.split("\n")) {
++        if (!record.isEmpty()) {
++          projects.add(UserProject.valueOf(record));
++        }
++      }
++      return projects;
++    });
+   }
+ 
+   @Override
+   public void getProject(long projectId, AsyncCallback<ProjectRootNode> callback) {
+-    callback.onSuccess(projectData.get(projectId));
+-  }
+-
+-  @Override
+-  public void loadProjectSettings(long projectId, AsyncCallback<String> callback) {
+-    ArrayBuffer contents = this.contents.get(projectId + ":youngandroidproject/project.properties");
+-    if (contents != null) {
+-      TextDecoder decoder = new TextDecoder("utf-8");
+-      String content = decoder.decode(contents);
+-      try {
+-        String[] lines = content.split("\n");
+-        Map<String, String> properties = new HashMap<>();
+-        for (String line : lines) {
+-          String[] parts = line.split("=");
+-          if (parts.length == 2) {
+-            properties.put(parts[0].trim(), parts[1].trim());
++    LocalCalls.pass(LocalStore.files(projectId), callback,
++        files -> createRootNode(projectId, files.split("\n")));
++  }
++
++  /** The same tree as YoungAndroidProjectService.getRootNode() builds on the server. */
++  private ProjectRootNode createRootNode(long projectId, String[] files) {
++    ProjectRootNode root = new YoungAndroidProjectNode(
++        Ode.getInstance().getProjectManager().getProject(projectId).getProjectName(), projectId);
++    ProjectNode assets = new YoungAndroidAssetsFolder("assets");
++    ProjectNode sources = new YoungAndroidSourceFolderNode("src");
++    ProjectNode components = new YoungAndroidComponentsFolder("assets/external_comps");
++    root.addChild(assets);
++    root.addChild(sources);
++    root.addChild(components);
++    Map<String, ProjectNode> packages = new HashMap<>();
++    for (String file : files) {
++      if (file.startsWith("assets/external_comps/")) {
++        components.addChild(new YoungAndroidComponentNode(StorageUtil.basename(file), file));
++      } else if (file.startsWith("assets/")) {
++        assets.addChild(new YoungAndroidAssetNode(StorageUtil.basename(file), file));
++      } else if (file.startsWith("src/")) {
++        YoungAndroidSourceNode source = null;
++        if (file.endsWith(".scm")) {
++          source = new YoungAndroidFormNode(file);
++        } else if (file.endsWith(".bky")) {
++          source = new YoungAndroidBlocksNode(file);
++        } else if (file.endsWith(".yail")) {
++          source = new YoungAndroidYailNode(file);
++        }
++        if (source != null) {
++          String packageName = StorageUtil.getPackageName(source.getQualifiedName());
++          ProjectNode packageNode = packages.get(packageName);
++          if (packageNode == null) {
++            packageNode = new YoungAndroidPackageNode(packageName,
++                "src/" + packageName.replace('.', '/'));
++            packages.put(packageName, packageNode);
++            sources.addChild(packageNode);
+           }
++          packageNode.addChild(source);
+         }
+-
+-        ProjectSettings settings = new ProjectSettings(
+-            Ode.getInstance().getProjectManager().getProject(projectId));
+-        YoungAndroidSettings child = (YoungAndroidSettings) settings.getSettings(SettingsConstants.PROJECT_YOUNG_ANDROID_SETTINGS);
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_ICON,
+-            properties.getOrDefault("icon", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_VERSION_CODE,
+-            properties.getOrDefault("versioncode", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_VERSION_NAME,
+-            properties.getOrDefault("versionname", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_USES_LOCATION,
+-            properties.getOrDefault("useslocation", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_APP_NAME,
+-            properties.getOrDefault("aname", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_SIZING,
+-            properties.getOrDefault("sizing", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_SHOW_LISTS_AS_JSON,
+-            properties.getOrDefault("showlistsasjson", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_TUTORIAL_URL,
+-            properties.getOrDefault("tutorialurl", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_BLOCK_SUBSET,
+-            properties.getOrDefault("subsetjson", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_ACTIONBAR,
+-            properties.getOrDefault("actionbar", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_THEME,
+-            properties.getOrDefault("theme", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_PRIMARY_COLOR,
+-            properties.getOrDefault("color.primary", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_PRIMARY_COLOR_DARK,
+-            properties.getOrDefault("color.primary.dark", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_ACCENT_COLOR,
+-            properties.getOrDefault("color.accent", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_DEFAULTFILESCOPE,
+-            properties.getOrDefault("defaultfilescope", ""));
+-        child.changePropertyValue(YOUNG_ANDROID_SETTINGS_PROJECT_COLORS,
+-            properties.getOrDefault("projectcolors", "{}"));
+-        callback.onSuccess(settings.encodeSettings());
+-      } catch (Exception e) {
+-        callback.onFailure(e);
+       }
+-    } else {
+-      callback.onFailure(new Exception("File not found"));
+     }
++    return root;
++  }
++
++  @Override
++  public void loadProjectSettings(long projectId, AsyncCallback<String> callback) {
++    LocalCalls.pass(LocalStore.settings(projectId), callback, settings -> settings);
+   }
+ 
+   @Override
+   public void storeProjectSettings(String sessionId, long projectId, String settings,
+       AsyncCallback<Void> callback) {
+-    callback.onSuccess(null);
++    LocalCalls.pass(LocalStore.storeSettings(projectId, settings), callback, result -> null);
+   }
+ 
+   @Override
+   public void deleteFile(String sessionId, long projectId, String fileId,
+       AsyncCallback<Long> callback) {
+-
++    LocalCalls.pass(LocalStore.deleteFile(projectId, fileId), callback, Double::longValue);
+   }
+ 
+   @Override
+   public void deleteFiles(String sessionId, long projectId, String directory,
+       AsyncCallback<Long> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void deleteFolder(String sessionId, long projectId, String directory,
+       AsyncCallback<Void> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void load(long projectId, String fileId, AsyncCallback<String> callback) {
+-
++    LocalCalls.pass(LocalStore.text(projectId, fileId), callback, text -> text);
+   }
+ 
+   @Override
+   public void loadDataFile(long projectId, String fileId,
+       AsyncCallback<List<List<String>>> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+-  public void load2(long projectId, String fileId, final AsyncCallback<ChecksumedLoadFile> callback) {
+-    ArrayBuffer buffer = contents.get(projectId + ":" + fileId);
+-    if (buffer != null) {
+-      TextDecoder decoder = new TextDecoder("utf-8");
+-      String content = decoder.decode(buffer);
+-      final ChecksumedLoadFile file = new ChecksumedLoadFile();
++  public void load2(long projectId, String fileId, AsyncCallback<ChecksumedLoadFile> callback) {
++    LocalCalls.pass(LocalStore.text(projectId, fileId), callback, text -> {
++      ChecksumedLoadFile file = new ChecksumedLoadFile();
+       try {
+-        file.setContent(content);
+-      } catch (Exception e) {
+-        callback.onFailure(e);
+-        return;
++        file.setContent(text);
++      } catch (ChecksumedFileException e) {
++        throw new RuntimeException(e);
+       }
+-      Scheduler.get().scheduleDeferred(new Scheduler.ScheduledCommand() {
+-        @Override
+-        public void execute() {
+-          callback.onSuccess(file);
+-        }
+-      });
+-    } else {
+-      callback.onFailure(new Exception("File not found"));
+-    }
++      return file;
++    });
+   }
+ 
+   @Override
+-  public void recordCorruption(long ProjectId, String fileId, String message,
++  public void recordCorruption(long projectId, String fileId, String message,
+       AsyncCallback<Void> callback) {
+-
++    callback.onSuccess(null);
+   }
+ 
+   @Override
+   public void loadraw(long projectId, String fileId, AsyncCallback<byte[]> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void loadraw2(long projectId, String fileId, AsyncCallback<String> callback) {
+-
++    LocalCalls.pass(LocalStore.base64(projectId, fileId), callback, data -> data);
+   }
+ 
+   @Override
+   public void load(List<FileDescriptor> files,
+       AsyncCallback<List<FileDescriptorWithContent>> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void save(String sessionId, long projectId, String fileId, String source,
+       AsyncCallback<Long> callback) {
+-    save2(sessionId, projectId, fileId, false, source, callback);
++    LocalCalls.pass(LocalStore.save(projectId, fileId, source), callback, Double::longValue);
+   }
+ 
+   @Override
+   public void save2(String sessionId, long projectId, String fileId, boolean force, String source,
+       AsyncCallback<Long> callback) {
+-    TextEncoder encoder = new TextEncoder("utf-8");
+-    contents.put(projectId + ":" + fileId, encoder.encode(source));
+-    callback.onSuccess(System.currentTimeMillis());
++    save(sessionId, projectId, fileId, source, callback);
+   }
+ 
+   @Override
+-  public void save(String sessionId, List<FileDescriptorWithContent> filesAndContent,
++  public void save(String sessionId, List<FileDescriptorWithContent> files,
++      AsyncCallback<Long> callback) {
++    saveNext(files, 0, System.currentTimeMillis(), callback);
++  }
++
++  private void saveNext(List<FileDescriptorWithContent> files, int index, long date,
+       AsyncCallback<Long> callback) {
+-    for (FileDescriptorWithContent file : filesAndContent) {
+-      TextEncoder encoder = new TextEncoder("utf-8");
+-      contents.put(file.getProjectId() + ":" + file.getFileId(), encoder.encode(file.getContent()));
++    if (index == files.size()) {
++      callback.onSuccess(date);
++      return;
+     }
+-    callback.onSuccess(System.currentTimeMillis());
++    FileDescriptorWithContent file = files.get(index);
++    save(null, file.getProjectId(), file.getFileId(), file.getContent(), new AsyncCallback<Long>() {
++      @Override
++      public void onSuccess(Long saved) {
++        saveNext(files, index + 1, saved, callback);
++      }
++
++      @Override
++      public void onFailure(Throwable caught) {
++        callback.onFailure(caught);
++      }
++    });
+   }
+ 
+   @Override
+   public void screenshot(String sessionId, long projectId, String fileId, String content,
+       AsyncCallback<RpcResult> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void build(long projectId, String target, boolean secondBuildserver,
+       boolean isAab, boolean foriOS, boolean forAppStore, AsyncCallback<RpcResult> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void getBuildResult(long projectId, String target, AsyncCallback<RpcResult> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void addFile(long projectId, String fileId, AsyncCallback<Long> callback) {
+-
++    LocalCalls.pass(LocalStore.addScreen(projectId, fileId,
++        getInitialFormPropertiesFileContents(YoungAndroidSourceNode.getQualifiedName(fileId))),
++        callback, Double::longValue);
+   }
+ 
+   @Override
+   public void importMedia(String sessionId, long projectId, String url, boolean save,
+-      AsyncCallback<TextFile> odeAsyncCallback) {
+-
++      AsyncCallback<TextFile> callback) {
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void log(String message, AsyncCallback<Void> callback) {
+-
+-  }
+-
+-  public Promise<String> exportProject(long projectId) {
+-    JSZip zip = new JSZip();
+-    for (String key : contents.keySet()) {
+-      if (key.startsWith(projectId + ":")) {
+-        String name = key.split(":")[1];
+-        zip.putFile(name, contents.get(key));
+-      }
+-    }
+-    return zip.generateAsync(GenerateOptions.create(Type.BASE64));
++    callback.onSuccess(null);
+   }
+-
+-  private static native void log(Object msg)/*-{
+-    console.log(msg);
+-  }-*/;
+ }
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalStore.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalStore.java
+new file mode 100644
+index 0000000..9be0847
+--- /dev/null
++++ b/appinventor/appengine/src/com/google/appinventor/client/local/LocalStore.java
+@@ -0,0 +1,55 @@
++// -*- mode: java; c-basic-offset: 2; -*-
++// Released under the Apache License, Version 2.0
++// http://www.apache.org/licenses/LICENSE-2.0
++
++package com.google.appinventor.client.local;
++
++import com.google.appinventor.client.utils.Promise;
++import com.google.gwt.core.client.JavaScriptObject;
++import jsinterop.annotations.JsPackage;
++import jsinterop.annotations.JsType;
++
++/**
++ * Storage provided by the desktop application that hosts the editor (window.aiaStore).
++ * Project ids are doubles because JavaScript has no long.
++ */
++@JsType(isNative = true, namespace = JsPackage.GLOBAL, name = "aiaStore")
++public final class LocalStore {
++  private LocalStore() {}
++
++  public static native Promise<String> projects();
++
++  public static native Promise<String> create(String name, String form, String scm);
++
++  public static native Promise<String> copy(double id, String name);
++
++  public static native Promise<Object> remove(double id);
++
++  public static native Promise<String> files(double id);
++
++  public static native Promise<String> text(double id, String file);
++
++  public static native Promise<String> base64(double id, String file);
++
++  public static native Promise<Double> save(double id, String file, String content);
++
++  public static native Promise<Double> addScreen(double id, String file, String scm);
++
++  public static native Promise<Double> deleteFile(double id, String file);
++
++  public static native Promise<String> settings(double id);
++
++  public static native Promise<Object> storeSettings(double id, String settings);
++
++  public static native Promise<String> upload(String url, JavaScriptObject file);
++
++  public static native Promise<String> download(String path);
++
++  public static native Promise<String> pref(String key);
++
++  public static native Promise<Object> setPref(String key, String value);
++
++  public static native Promise<Object> run(double id);
++
++  public static native String fileUrl(double id, String file);
++}
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalUploader.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalUploader.java
+index 9340aaf..a3863b0 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/local/LocalUploader.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/local/LocalUploader.java
+@@ -5,85 +5,21 @@
+ 
+ package com.google.appinventor.client.local;
+ 
+-import com.google.appinventor.client.Ode;
+-import com.google.appinventor.client.utils.Promise;
+ import com.google.appinventor.client.utils.Uploader;
+-import com.google.appinventor.shared.rpc.ServerLayout;
+ import com.google.appinventor.shared.rpc.UploadResponse;
+-import com.google.appinventor.shared.rpc.UploadResponse.Status;
+-import com.google.appinventor.shared.rpc.project.UserProject;
++import com.google.gwt.core.client.JavaScriptObject;
+ import com.google.gwt.dom.client.Element;
+ import com.google.gwt.user.client.rpc.AsyncCallback;
+ import com.google.gwt.user.client.ui.FileUpload;
+ 
+-import java.util.HashMap;
+-import java.util.Map;
+-
+-import static com.google.appinventor.client.Ode.MESSAGES;
+-
+ public class LocalUploader extends Uploader {
+-  interface UploadHandler {
+-    void process(FileUpload upload, String[] urlParts, AsyncCallback<UploadResponse> callback);
+-  }
+-
+-  private static final Map<String, UploadHandler> UPLOAD_HANDLERS = new HashMap<>();
+-
+-  static {
+-    UPLOAD_HANDLERS.put(ServerLayout.UPLOAD_PROJECT, LocalUploader::handleProjectUpload);
+-  }
+-
+   @Override
+   public void upload(FileUpload upload, String uploadUrl, AsyncCallback<UploadResponse> callback) {
+-    String[] parts = uploadUrl.replace(ServerLayout.getModuleBaseURL(), "").split("/");
+-    if (parts.length < 3) {
+-      callback.onFailure(new IllegalArgumentException("Invalid upload URL: " + uploadUrl));
+-      return;
+-    }
+-    UploadHandler handler = UPLOAD_HANDLERS.get(parts[1]);
+-    if (handler != null) {
+-      handler.process(upload, parts, callback);
+-    } else {
+-      callback.onFailure(new UnsupportedOperationException("Unsupported upload url: " + uploadUrl));
+-    }
+-  }
+-
+-  private static void handleProjectUpload(FileUpload upload, String[] urlParts,
+-      AsyncCallback<UploadResponse> callback) {
+-    String projectName = urlParts[2];
+-    getFileBase64(upload.getElement())
+-        .then(zipBase64 -> Promise.<UserProject>call(MESSAGES.projectUploadError(),
+-            c -> Ode.getInstance().getProjectService()
+-                .newProjectFromExternalTemplate(projectName, zipBase64, c)))
+-        .then(project -> {
+-          UploadResponse response = new UploadResponse(Status.SUCCESS, 0, project.toString());
+-          callback.onSuccess(response);
+-          return Promise.resolve(response);
+-        })
+-        .error(error -> {
+-          callback.onFailure(new Exception("Failed to upload file: " + error));
+-          return Promise.reject(error);
+-        });
++    LocalCalls.pass(LocalStore.upload(uploadUrl, getFile(upload.getElement())), callback,
++        UploadResponse::extractUploadResponse);
+   }
+ 
+-  private static native Promise<String> getFileBase64(Element element) /*-{
+-    function _arrayBufferToBase64(buffer) {
+-      var binary = '';
+-      var bytes = new Uint8Array(buffer);
+-      var len = bytes.byteLength;
+-      for (var i = 0; i < len; i++) {
+-        binary += String.fromCharCode(bytes[i]);
+-      }
+-      return $wnd.btoa(binary);
+-    }
+-    return new Promise(function(resolve, reject) {
+-      var reader = new FileReader();
+-      reader.onload = function(event) {
+-        resolve(_arrayBufferToBase64(event.target.result));
+-      };
+-      reader.onerror = function(event) {
+-        reject(new Error("Failed to read file: " + event.target.error));
+-      };
+-      reader.readAsArrayBuffer(element.files[0]);
+-    });
++  private static native JavaScriptObject getFile(Element input) /*-{
++    return input.files[0];
+   }-*/;
+ }
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/local/LocalUserInfoService.java b/appinventor/appengine/src/com/google/appinventor/client/local/LocalUserInfoService.java
+index 55d7973..dc1c525 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/local/LocalUserInfoService.java
++++ b/appinventor/appengine/src/com/google/appinventor/client/local/LocalUserInfoService.java
+@@ -26,62 +26,66 @@ public class LocalUserInfoService implements UserInfoServiceAsync {
+ 
+   @Override
+   public void getUserBackpack(AsyncCallback<String> callback) {
+-    callback.onSuccess("[]");
++    LocalCalls.pass(LocalStore.pref("backpack"), callback,
++        backpack -> backpack.isEmpty() ? "[]" : backpack);
+   }
+ 
+   @Override
+   public void loadUserSettings(AsyncCallback<String> callback) {
+-    String settings = "{\"GeneralSettings\":{\"LastLocale\":\"en\",\"Folders\":\"\",\"AutoloadLastProject\":\"false\",\"ShowUIPicker\":\"false\",\"NewLayout\":\"true\"}}";
+-    callback.onSuccess(settings);
++    LocalCalls.pass(LocalStore.pref("settings"), callback, settings -> settings.isEmpty()
++        ? "{\"GeneralSettings\":{\"LastLocale\":\"uk\",\"Folders\":\"\","
++            + "\"AutoloadLastProject\":\"true\",\"ShowUIPicker\":\"false\","
++            + "\"NewLayout\":\"true\"}}"
++        : settings);
+   }
+ 
+   @Override
+   public void storeUserBackpack(String backpack, AsyncCallback<Void> callback) {
+-
++    LocalCalls.pass(LocalStore.setPref("backpack", backpack), callback, result -> null);
+   }
+ 
+   @Override
+   public void storeUserSettings(String settings, AsyncCallback<Void> callback) {
+-
++    LocalCalls.pass(LocalStore.setPref("settings", settings), callback, result -> null);
+   }
+ 
+   @Override
+   public void hasUserFile(String fileName, AsyncCallback<Boolean> callback) {
+-
++    callback.onSuccess(false);
+   }
+ 
+   @Override
+   public void deleteUserFile(String fileName, AsyncCallback<Void> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void noop(AsyncCallback<Void> callback) {
+-
++    callback.onSuccess(null);
+   }
+ 
+   @Override
+   public void getSharedBackpack(String backPackId, AsyncCallback<String> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void storeSharedBackpack(String backPackId, String content, AsyncCallback<Void> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void deleteAccount(AsyncCallback<String> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void setAuthCode(String code, AsyncCallback<Void> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ 
+   @Override
+   public void storeAppStoreSettings(String content, AsyncCallback<Void> callback) {
+-
++    LocalCalls.unsupported(callback);
+   }
+ }
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/style/neo/TopToolbarNeo.ui.xml b/appinventor/appengine/src/com/google/appinventor/client/style/neo/TopToolbarNeo.ui.xml
+index ce53642..a97e049 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/style/neo/TopToolbarNeo.ui.xml
++++ b/appinventor/appengine/src/com/google/appinventor/client/style/neo/TopToolbarNeo.ui.xml
+@@ -28,7 +28,7 @@
+       <ai:DropDownItem name="ImportProject" caption="{messages.importProjectMenuItem}" visible="{isAvailable}">
+         <actions:ImportProjectAction/>
+       </ai:DropDownItem>
+-      <ai:DropDownItem name="ImportTemplate" caption="{messages.importTemplateButton}" visible="{isAvailable}">
++      <ai:DropDownItem name="ImportTemplate" caption="{messages.importTemplateButton}" visible="false">
+         <actions:ImportTemplateAction/>
+       </ai:DropDownItem>
+       <ai:DropDownItem name="Delete" caption="{messages.trashProjectMenuItem}" visible="{isAvailable}">
+@@ -146,20 +146,20 @@
+           visible="{hasWriteAccess}" >
+         <actions:SetFontRegularAction/>
+       </ai:DropDownItem>
+-      <ai:DropDownItem name="AppStoreSettings" caption="{messages.appStoreSettingsMenuTitle}">
++      <ai:DropDownItem name="AppStoreSettings" caption="{messages.appStoreSettingsMenuTitle}" visible="false">
+         <actions:ShowAppStoreSettingsDialog />
+       </ai:DropDownItem>
+       <hr/>
+-      <ai:DropDownItem name="DownloadCSR" caption="{messages.downloadCertificateRequestItem}">
++      <ai:DropDownItem name="DownloadCSR" caption="{messages.downloadCertificateRequestItem}" visible="false">
+         <actions:DownloadCsrAction />
+       </ai:DropDownItem>
+-      <ai:DropDownItem name="UploadKeystore" caption="{messages.uploadKeystoreMenuItem}" visible="{hasWriteAccess}">
++      <ai:DropDownItem name="UploadKeystore" caption="{messages.uploadKeystoreMenuItem}" visible="false">
+         <actions:UploadKeystoreAction/>
+       </ai:DropDownItem>
+-      <ai:DropDownItem name="DownloadKeystore" caption="{messages.downloadKeystoreMenuItem}" visible="{hasWriteAccess}">
++      <ai:DropDownItem name="DownloadKeystore" caption="{messages.downloadKeystoreMenuItem}" visible="false">
+         <actions:DownloadKeystoreAction/>
+       </ai:DropDownItem>
+-      <ai:DropDownItem name="DeleteKeystore" caption="{messages.deleteKeystoreMenuItem}" visible="{hasWriteAccess}">
++      <ai:DropDownItem name="DeleteKeystore" caption="{messages.deleteKeystoreMenuItem}" visible="false">
+         <actions:DeleteKeystoreAction/>
+       </ai:DropDownItem>
+     </ai:DropDownButton>
+diff --git a/appinventor/appengine/src/com/google/appinventor/client/utils/html5dnd.js b/appinventor/appengine/src/com/google/appinventor/client/utils/html5dnd.js
+index c6bc2fb..15c6a5c 100644
+--- a/appinventor/appengine/src/com/google/appinventor/client/utils/html5dnd.js
++++ b/appinventor/appengine/src/com/google/appinventor/client/utils/html5dnd.js
+@@ -92,20 +92,11 @@ function importProject(droppedItem) {
+   var projectName = filename.substring(0, filename.length - 4);
+   function doUploadProject(blob) {
+     // Upload project
+-    var xhr = new XMLHttpRequest();
+-    var formData = new FormData();
+-    formData.append('uploadProjectArchive', blob);
+-    xhr.open('POST', '/ode/upload/project/' + projectName);
+-    xhr.onreadystatechange = function() {
+-      if (xhr.readyState === 4) {
+-        if (xhr.status === 200) {
+-          top.HTML5DragDrop_handleUploadResponse(null, 'project', blob.name, xhr.response);
+-        } else {
+-          top.HTML5DragDrop_reportError(xhr.status);
+-        }
+-      }
+-    };
+-    xhr.send(formData);
++    top.aiaStore.upload('/ode/upload/project/' + projectName, blob).then(function(response) {
++      top.HTML5DragDrop_handleUploadResponse(null, 'project', blob.name, response);
++    }, function(error) {
++      top.alert(error.message || error);
++    });
+   }
+   if (!top.HTML5DragDrop_checkProjectNameForCollision(projectName)) {
+     handleDroppedItem(droppedItem, function(blob) {
+@@ -126,20 +117,11 @@ function uploadExtension(droppedItem) {
+   }
+   function doUploadExtension(blob) {
+     var projectId = top.HTML5DragDrop_getOpenProjectId();
+-    var xhr = new XMLHttpRequest();
+-    var formData = new FormData();
+-    formData.append('uploadComponentArchive', blob);
+-    xhr.open('POST', '/ode/upload/component/' + blob.name);
+-    xhr.onreadystatechange = function() {
+-      if (xhr.readyState === 4) {
+-        if (xhr.status === 200) {
+-          top.HTML5DragDrop_handleUploadResponse(projectId, 'extension', blob.name, xhr.response);
+-        } else {
+-          top.HTML5DragDrop_reportError(xhr.status);
+-        }
+-      }
+-    };
+-    xhr.send(formData);
++    top.aiaStore.upload('/ode/upload/component/' + blob.name, blob).then(function(response) {
++      top.HTML5DragDrop_handleUploadResponse(projectId, 'extension', blob.name, response);
++    }, function(error) {
++      top.alert(error.message || error);
++    });
+   }
+   handleDroppedItem(droppedItem, doUploadExtension);
+ }
+@@ -151,20 +133,11 @@ function uploadAsset(droppedItem) {
+   }
+   var projectId = top.HTML5DragDrop_getOpenProjectId();
+   function doUploadAsset(blob) {
+-    var xhr = new XMLHttpRequest();
+-    var formData = new FormData();
+-    formData.append('uploadFile', blob);
+-    xhr.open('POST', '/ode/upload/file/' + projectId + '/assets/' + blob.name);
+-    xhr.onreadystatechange = function() {
+-      if (xhr.readyState === 4) {
+-        if (xhr.status === 200) {
+-          top.HTML5DragDrop_handleUploadResponse(projectId, 'asset', blob.name, xhr.response);
+-        } else {
+-          top.HTML5DragDrop_reportError(xhr.status);
+-        }
+-      }
+-    };
+-    xhr.send(formData);
++    top.aiaStore.upload('/ode/upload/file/' + projectId + '/assets/' + blob.name, blob).then(function(response) {
++      top.HTML5DragDrop_handleUploadResponse(projectId, 'asset', blob.name, response);
++    }, function(error) {
++      top.alert(error.message || error);
++    });
+   }
+   handleDroppedItem(droppedItem, function(blob) {
+     top.HTML5DragDrop_confirmOverwriteAsset(projectId, blob.name, function() {
+@@ -175,20 +148,11 @@ function uploadAsset(droppedItem) {
+ 
+ function uploadKeystore(droppedItem) {
+   function doUploadKeystore(blob) {
+-    var xhr = new XMLHttpRequest();
+-    var formData = new FormData();
+-    formData.append('uploadUserFile', blob);
+-    xhr.open('POST', '/ode/upload/userfile/android.keystore');
+-    xhr.onreadystatechange = function() {
+-      if (xhr.readyState === 4) {
+-        if (xhr.status === 200) {
+-          top.HTML5DragDrop_handleUploadResponse(null, 'keystore', blob.name, xhr.response);
+-        } else {
+-          top.HTML5DragDrop_reportError(xhr.status);
+-        }
+-      }
+-    };
+-    xhr.send(formData);
++    top.aiaStore.upload('/ode/upload/userfile/android.keystore', blob).then(function(response) {
++      top.HTML5DragDrop_handleUploadResponse(null, 'keystore', blob.name, response);
++    }, function(error) {
++      top.alert(error.message || error);
++    });
+   }
+   handleDroppedItem(droppedItem, doUploadKeystore);
+ }
+diff --git a/appinventor/appengine/src/com/google/appinventor/shared/storage/StorageUtil.java b/appinventor/appengine/src/com/google/appinventor/shared/storage/StorageUtil.java
+index fcd0946..b8f52c4 100644
+--- a/appinventor/appengine/src/com/google/appinventor/shared/storage/StorageUtil.java
++++ b/appinventor/appengine/src/com/google/appinventor/shared/storage/StorageUtil.java
+@@ -6,6 +6,7 @@
+ 
+ package com.google.appinventor.shared.storage;
+ 
++import com.google.appinventor.client.local.LocalStore;
+ import com.google.appinventor.shared.rpc.ServerLayout;
+ 
+ /**
+@@ -255,9 +256,8 @@ public class StorageUtil {
+    * Returns the URL for the given project file.
+    */
+   public static String getFileUrl(long projectId, String fileId) {
+-    // Note: Cannot call ode.GetModuleBaseURL() here because it is shared
+-    // and Ode is not in scope on the server side.
+-    return (ServerLayout.getModuleBaseURL() + getFilePath(projectId, fileId));
++    // The files are in the desktop application, not on a server.
++    return LocalStore.fileUrl(projectId, fileId);
+   }
+ 
+   /**

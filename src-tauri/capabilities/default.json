@@ -1,1 +1,1 @@
-{ "identifier": "default", "windows": ["main"], "permissions": ["core:event:default"] }
+{ "identifier": "default", "windows": ["main"], "permissions": ["core:event:default", "core:window:allow-destroy"] }

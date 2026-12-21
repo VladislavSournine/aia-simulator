@@ -23,14 +23,14 @@ export class ProjectError extends Error {}
 const MAX_FILES = 5000;
 const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
 
-export function loadProject(bytes: Uint8Array): Project {
-  let files: Record<string, Uint8Array>;
+/** Files of an .aia archive by path, without folders and anything that is not part of a project. */
+export function unpack(bytes: Uint8Array): Record<string, Uint8Array> {
   try {
     let count = 0;
     let total = 0;
-    files = unzipSync(bytes, {
+    return unzipSync(bytes, {
       filter: ({ name, size, originalSize }) => {
-        if (!/^(src|assets|youngandroidproject)\//.test(name)) return false;
+        if (!/^(src|assets|youngandroidproject)\/.*[^/]$/.test(name)) return false;
         // Stored files are copied by their packed size, whatever unpacked size they declare.
         total += Math.max(size, originalSize);
         if (++count > MAX_FILES || total > MAX_UNPACKED_BYTES) throw new ProjectError("Проєкт завеликий, щоб його відкрити.");
@@ -41,10 +41,14 @@ export function loadProject(bytes: Uint8Array): Project {
     if (e instanceof ProjectError) throw e;
     throw new ProjectError("Це не файл .aia: архів не відкривається.");
   }
+}
+
+export function loadProject(bytes: Uint8Array): Project {
+  const files = unpack(bytes);
   const screens: Screen[] = [];
   const assets = new Map<string, Uint8Array>();
   for (const [path, data] of Object.entries(files)) {
-    if (path.startsWith("assets/") && !path.endsWith("/")) assets.set(path.slice("assets/".length), data);
+    if (path.startsWith("assets/")) assets.set(path.slice("assets/".length), data);
     if (!path.startsWith("src/") || !path.endsWith(".scm")) continue;
     const bky = files[path.replace(/\.scm$/, ".bky")];
     const root = parseDesign(strFromU8(data), path);

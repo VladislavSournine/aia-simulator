@@ -2,9 +2,11 @@ import "./tokens.css";
 import "./style.css";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { startEditor } from "../editor/host";
 import { loadProject, ProjectError, type ComponentNode, type Project } from "../engine/project";
 import { Runtime, type Effect, type Storage } from "../engine/runtime";
 import { SCHEMA } from "../engine/schema";
+import { toBlob } from "../engine/mime";
 import { toText, type Value } from "../engine/values";
 import { cssColor, make, PhoneView } from "./phone";
 
@@ -15,10 +17,6 @@ const ICONS: Record<string, string> = {
   Sound: "sound", TinyDB: "tinyDB", Notifier: "notifier",
 };
 const KINDS = { component: "компонент", property: "властивість", event: "подія", method: "метод", block: "блок" };
-const MIME: Record<string, string> = {
-  png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml", webp: "image/webp",
-  mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", m4a: "audio/mp4",
-};
 const QUIET_EVENTS = new Set(["Timer", "Dragged"]);
 const MAX_LOG = 200;
 /** After a long freeze the app continues from where it was instead of rushing to catch up. */
@@ -43,6 +41,7 @@ let loads = 0;
 
 async function open(name: string, bytes: Uint8Array) {
   const load = ++loads;
+  document.body.classList.add("running");
   let next: Project;
   try {
     next = loadProject(bytes);
@@ -52,8 +51,7 @@ async function open(name: string, bytes: Uint8Array) {
   }
   const nextUrls = new Map<string, string>();
   for (const [file, data] of next.assets) {
-    const type = MIME[file.split(".").pop()!.toLowerCase()] ?? "application/octet-stream";
-    nextUrls.set(file, URL.createObjectURL(new Blob([new Uint8Array(data)], { type })));
+    nextUrls.set(file, URL.createObjectURL(toBlob(file, data)));
   }
   // Pictures must be ready before the start, otherwise sprites have no size yet.
   await Promise.all([...nextUrls].filter(([file]) => /\.(png|jpe?g|gif|webp|svg)$/i.test(file)).map(([, url]) => preload(url)));
@@ -258,6 +256,18 @@ input.addEventListener("change", () => {
 });
 $("restart").addEventListener("click", restart);
 $("pause").addEventListener("click", () => setPaused(!paused));
+$("wide").addEventListener("click", () => {
+  const wide = document.body.classList.toggle("wide");
+  $("wide").setAttribute("aria-pressed", String(wide));
+  $("wide").textContent = wide ? "До редактора" : "Докладно";
+});
+$("close").addEventListener("click", () => {
+  if (rt) setPaused(true);
+  for (const audio of playing.values()) audio.pause();
+  if (document.body.classList.contains("wide")) $("wide").click();
+  document.body.classList.remove("running");
+});
+startEditor($<HTMLIFrameElement>("editor"), (name, bytes) => void open(name, bytes));
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => {
   e.preventDefault();
