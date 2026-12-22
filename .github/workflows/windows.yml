@@ -25,6 +25,7 @@ jobs:
         working-directory: src-tauri
       - uses: actions/upload-artifact@v7
         with:
-          name: AIA-Simulator-Windows
+          # The installer itself, not a zip; it is named after the file.
+          archive: false
           path: src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: error
