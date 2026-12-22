@@ -35,9 +35,7 @@
 
 ### Windows
 
-1. Відкрийте [Actions → Windows installer](https://github.com/VladislavSournine/aia-simulator/actions/workflows/windows.yml) й останній успішний запуск (зелена позначка).
-2. Унизу сторінки, у розділі **Artifacts**, завантажте `AIA Simulator_<версія>_x64-setup.exe`. Потрібно ввійти в GitHub; файли зберігаються обмежений час.
-3. Запустіть цей інсталятор.
+**[⬇ Завантажити AIA Simulator для Windows](https://github.com/VladislavSournine/aia-simulator/releases/latest/download/AIA-Simulator-Setup.exe)**: вхід у GitHub не потрібен, посилання завжди веде на найновішу версію. Запустіть завантажений `AIA-Simulator-Setup.exe`.
 
 Програма не підписана, тому SmartScreen може показати попередження: **Докладніше → Усе одно запустити**. Робіть так лише з файлом, завантаженим із цього репозиторію.
 
@@ -143,7 +141,17 @@ npx tauri build --bundles app    # macOS: src-tauri/target/release/bundle/macos/
 npx tauri build --bundles nsis   # Windows: src-tauri\target\release\bundle\nsis\*.exe
 ```
 
-На GitHub інсталятор для Windows збирається після кожного push: [`windows.yml`](.github/workflows/windows.yml).
+На GitHub інсталятор для Windows збирається після кожного push: [`windows.yml`](.github/workflows/windows.yml). Ці збірки лише перевіряють код; файл з них доступний у розділі Artifacts після входу в GitHub.
+
+### Нова версія для всіх
+
+1. Змініть `version` у `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` і `package.json`, наприклад на `0.2.0`, і закомітьте.
+2. Поставте тег і відправте його:
+   ```sh
+   git tag v0.2.0
+   git push origin main v0.2.0
+   ```
+3. Приблизно за 6 хвилин інсталятор з'явиться в [Releases](https://github.com/VladislavSournine/aia-simulator/releases), і посилання «Завантажити» почне віддавати нову версію. Якщо тег не збігається з версією, збірка зупиниться з поясненням.
 
 ### Будова
 
