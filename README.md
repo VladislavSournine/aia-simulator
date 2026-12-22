@@ -33,6 +33,14 @@
 
 ## Встановлення
 
+### Онлайн, без встановлення
+
+**[▶ Відкрити AIA Simulator у браузері](https://vladislavsournine.github.io/aia-simulator/)**: працює в Chrome, Edge, Firefox і Safari на будь-якому комп'ютері, також там, де встановлювати програми заборонено.
+
+- Проєкти зберігаються в цьому браузері на цьому комп'ютері. Інший комп'ютер, інший браузер, приватне вікно чи очищення даних сайту = порожній список.
+- Щоб забрати проєкт, експортуйте його («Проєкти → Експортувати вибраний проект»): файл `.aia` завантажиться, як звичайний файл з інтернету.
+- Перше відкриття довше, бо редактор важить близько 50 МБ; далі браузер бере його з пам'яті.
+
 ### Windows
 
 **[⬇ Завантажити AIA Simulator для Windows](https://github.com/VladislavSournine/aia-simulator/releases/latest/download/AIA-Simulator-Setup.exe)**: вхід у GitHub не потрібен, посилання завжди веде на найновішу версію. Запустіть завантажений `AIA-Simulator-Setup.exe`.
@@ -67,7 +75,7 @@
 
 | Що | Де |
 | --- | --- |
-| Проєкти | `Документи/AIA Simulator/<Назва>.aia` |
+| Проєкти | `Документи/AIA Simulator/<Назва>.aia`; на сайті: сховище браузера (IndexedDB) |
 | Експортовані файли | `Завантаження` |
 | Налаштування й рюкзак, macOS | `~/Library/Application Support/local.aia.simulator` |
 | Налаштування й рюкзак, Windows | `%APPDATA%\local.aia.simulator` |
@@ -140,6 +148,8 @@ cd src-tauri && cargo test
 npx tauri build --bundles app    # macOS: src-tauri/target/release/bundle/macos/AIA Simulator.app
 npx tauri build --bundles nsis   # Windows: src-tauri\target\release\bundle\nsis\*.exe
 ```
+
+Сайт публікується на GitHub Pages після кожного push у `main`: [`pages.yml`](.github/workflows/pages.yml).
 
 На GitHub інсталятор для Windows збирається після кожного push: [`windows.yml`](.github/workflows/windows.yml). Ці збірки лише перевіряють код; файл з них доступний у розділі Artifacts після входу в GitHub.
 

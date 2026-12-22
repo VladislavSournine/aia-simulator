@@ -1,14 +1,14 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { memoryDisk, tauriDisk } from "./disk";
+import { indexedShelf, memoryShelf, shelfDisk, tauriDisk, type Disk } from "./disk";
 import { ProjectStore } from "./store";
 
 type EditorWindow = Window & { aiaSave?: (done: () => void) => void };
 const SAVE_LIMIT_MS = 5000;
 
 /** Starts App Inventor's editor in the frame. `onRun` receives the project when the user presses its Run button. */
-export function startEditor(frame: HTMLIFrameElement, onRun: (name: string, bytes: Uint8Array) => void) {
-  const store = new ProjectStore(isTauri() ? tauriDisk : memoryDisk(), onRun);
+export async function startEditor(frame: HTMLIFrameElement, onRun: (name: string, bytes: Uint8Array) => void) {
+  const store = new ProjectStore(isTauri() ? tauriDisk : await browserDisk(), onRun);
   Object.assign(window, { aiaStore: store });
   if (isTauri()) {
     // The web view on Mac shows nothing for alert() and answers "no" to every confirm().
@@ -21,7 +21,28 @@ export function startEditor(frame: HTMLIFrameElement, onRun: (name: string, byte
       if (!saved && !window.confirm("Не вдалося зберегти останні зміни. Усе одно закрити?")) event.preventDefault();
     });
   }
-  void language(store).then((locale) => (frame.src = `editor/index.html?locale=${encodeURIComponent(locale)}`));
+  frame.src = `editor/index.html?locale=${encodeURIComponent(await language(store))}`;
+}
+
+/** On the website projects live in the browser's storage, and exports go to its downloads. */
+async function browserDisk(): Promise<Disk> {
+  let shelf;
+  try {
+    shelf = await indexedShelf();
+    // Asks the browser not to clear the projects when the disk runs low.
+    void navigator.storage?.persist?.();
+  } catch {
+    shelf = memoryShelf();
+    window.alert("Браузер не дозволяє зберігати проєкти, тому вони зникнуть після закриття сторінки. Експортуйте їх, щоб не втратити.");
+  }
+  return shelfDisk(shelf, download);
+}
+
+function download(name: string, bytes: Uint8Array) {
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/zip" }));
+  const link = Object.assign(document.createElement("a"), { href: url, download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** The language chosen in the editor's own menu, which keeps it in its settings. */

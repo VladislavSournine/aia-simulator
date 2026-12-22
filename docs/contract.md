@@ -65,3 +65,22 @@ fileUrl, upload, download, pref, setPref, run`
 - CSP `script-src 'self'`: ні вбудованих скриптів, ні `eval`. JSON у редакторі читати лише через `JSONParser.parseStrict`.
 - Імена файлів з `<`, `>`, `"` чи керівними знаками відхиляються під час імпорту й додавання.
 - Нескінченний цикл або рекурсія: запис у журналі, усі таймери гри зупиняються до перезапуску.
+
+## Сайт (браузер без Tauri)
+
+```ts
+interface Shelf {                       // що вміє сховище браузера
+  get<T>(key): Promise<T | undefined>
+  put(key, value): Promise<void>
+  delete(key): Promise<void>
+  keys(): Promise<string[]>
+}
+shelfDisk(shelf, save): Disk            // проєкти: "project/<Назва>" → { bytes, created, modified }; налаштування: "pref/<ключ>"
+indexedShelf(): Shelf                   // IndexedDB "aia-simulator", сховище "files"
+```
+
+Приклад: `write("Gra", bytes, true)`, потім новий `shelfDisk` на тому ж `Shelf` → `list()` дає `[{ name: "Gra", … }]`.
+Експорт на сайті: браузер завантажує файл, `exportFile` повертає його ім'я.
+
+Помилки: `write(…, create: true)` для наявного проєкту, `read` невідомого: відхилення з текстом.
+IndexedDB недоступний (приватне вікно деяких браузерів): проєкти живуть лише до закриття сторінки, редактор попереджає.

@@ -37,7 +37,9 @@ let page = readFileSync(join(appengine, "war/index.jsp"), "utf8")
   .replaceAll("<%= odeBase %>", "")
   .replace(/aiblockly-@\w+@\.js/, readdirSync(join(out, "ode")).find((file) => file.startsWith("aiblockly-")))
   .replace(/<%[\s\S]*?%>/g, "")
-  .replace(/<!--meta name="gwt:property"[^>]*-->/, `<script src="host.js"></script>`)
+  // The same rules as the application's, for the website, where the server sends none.
+  .replace(/<!--meta name="gwt:property"[^>]*-->/, `<meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'self'">
+    <script src="host.js"></script>`)
   // Tauri parses pages as if scripts were off, which moves this message out of its hidden place.
   .replace(/<noscript>[\s\S]*?<\/noscript>/, "")
   .replace("</head>", `  <link type="text/css" rel="stylesheet" href="aia.css">\n  </head>`)

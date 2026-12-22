@@ -267,7 +267,7 @@ $("close").addEventListener("click", () => {
   if (document.body.classList.contains("wide")) $("wide").click();
   document.body.classList.remove("running");
 });
-startEditor($<HTMLIFrameElement>("editor"), (name, bytes) => void open(name, bytes));
+void startEditor($<HTMLIFrameElement>("editor"), (name, bytes) => void open(name, bytes));
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => {
   e.preventDefault();
